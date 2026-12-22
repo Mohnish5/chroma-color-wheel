@@ -1,0 +1,14 @@
+:root {
+  color-scheme: dark;
+  --canvas: #191919;
+  --surface: #202020;
+  --rule: #383838;
+  --ink: #efefef;
+  --secondary: #ababab;
+  --font: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  --caption: 0.8125rem;
+  --label: 0.875rem;
+  --wordmark: 1.125rem;
+  --gap: 0.5rem;
+  --gutter: clamp(1rem, 3vw, 2rem);
+}
