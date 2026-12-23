@@ -1,27 +1,6 @@
-import { useState, useSyncExternalStore } from 'react'
-import { Copy } from 'lucide-react'
-import { formats, fromHex, rgbString } from '../color/color'
-import {
-  harmonyPalette,
-  hueFamilies,
-  relationships,
-  variations,
-  type HarmonySettings,
-} from '../color/harmony'
+import { useSyncExternalStore } from 'react'
+import { hueFamilies, relationships, variations, type HarmonySettings } from '../color/harmony'
 import type { Instrument } from '../interaction/instrument'
-import type { Sample } from '../interaction/pick'
-
-const copyFormats = ['HEX', 'RGB', 'HSL'] as const
-export type HarmonyCopyFormat = (typeof copyFormats)[number]
-
-function colorCode(code: string, format: HarmonyCopyFormat) {
-  if (format === 'HEX') return code
-  const color = fromHex(code)
-  if (format === 'RGB') return rgbString(color)
-  const { h = 0, s, l } = formats(color).hsl
-  const round = (value: number) => Number(value.toFixed(4))
-  return `hsl(${round(h)} ${round(s * 100)}% ${round(l * 100)}%)`
-}
 
 function Choices<T extends string | number>({
   label,
@@ -35,7 +14,7 @@ function Choices<T extends string | number>({
   change: (value: T) => void
 }) {
   return (
-    <label className={label === 'Relationship' ? 'mix-field harmony-wide' : 'mix-field'}>
+    <label className="field">
       <span>{label}</span>
       <select
         aria-label={label}
@@ -55,12 +34,6 @@ function Choices<T extends string | number>({
   )
 }
 
-type Props = {
-  tool: Instrument
-  selected?: Sample
-  format: HarmonyCopyFormat
-  setFormat: (format: HarmonyCopyFormat) => void
-}
 
 const degreeOptions = Array.from({ length: 11 }, (_, index) => ({
   value: index + 1,
@@ -69,9 +42,9 @@ const degreeOptions = Array.from({ length: 11 }, (_, index) => ({
 const options = <T extends string | number>(values: readonly T[]) =>
   values.map((value) => ({ value, label: String(value) }))
 
-export function HarmonyInspector({ tool, selected, format, setFormat }: Props) {
+export function HarmonyControls({ tool }: { tool: Instrument }) {
   const key = useSyncExternalStore(tool.subscribe, tool.rearKey)
-  const { settings, colors } = tool.rearPlate
+  const { settings } = tool.rearPlate
   const {
     model,
     relationship,
@@ -84,26 +57,9 @@ export function HarmonyInspector({ tool, selected, format, setFormat }: Props) {
     custom,
   } = settings
   const families = hueFamilies(model)
-  const palette = harmonyPalette(settings, key, colors)
   const update = (change: Partial<HarmonySettings>) => tool.setHarmony({ ...settings, ...change })
-  const [feedback, setFeedback] = useState<{ message: string; fallback?: string }>({ message: '' })
-
-  async function copy(value: string, description: string) {
-    try {
-      await navigator.clipboard.writeText(value)
-      setFeedback({ message: description + ' copied' })
-    } catch {
-      setFeedback({
-        message: 'Clipboard unavailable. Select the text below and copy it manually.',
-        fallback: value,
-      })
-    }
-  }
-
   return (
-    <aside className="mix-inspector harmony-inspector" aria-labelledby="harmony-title">
-      <h2 id="harmony-title">Harmony</h2>
-      <fieldset className="harmony-settings" disabled={tool.flipping}>
+      <fieldset className="settings" disabled={tool.flipping}>
         <Choices<HarmonySettings['model']>
           label="Color model"
           value={model}
@@ -127,16 +83,8 @@ export function HarmonyInspector({ tool, selected, format, setFormat }: Props) {
           )}
           change={(relationship) => update({ relationship })}
         />
-        <Choices<HarmonySettings['diagram']>
-          label="Diagram"
-          value={diagram}
-          options={[
-            { value: 'focused', label: 'Focused' },
-            { value: 'reference', label: 'Reference' },
-          ]}
-          change={(diagram) => update({ diagram })}
-        />
-        <p className="harmony-wide">{relationships[relationship][1]}</p>
+        {relationship === 'doubleSplit' && <p className="note">{relationships[relationship][0]}</p>}
+        <p className="note">{relationships[relationship][1]}</p>
         {relationship === 'analogous' && (
           <>
             <Choices
@@ -165,7 +113,7 @@ export function HarmonyInspector({ tool, selected, format, setFormat }: Props) {
           />
         )}
         {relationship === 'custom' && (
-          <section className="harmony-wide custom-offsets" aria-label="Custom offsets">
+          <section className="note custom-offsets" aria-label="Custom offsets">
             {custom.map((offset, index) => (
               <div key={index}>
                 <Choices
@@ -199,8 +147,17 @@ export function HarmonyInspector({ tool, selected, format, setFormat }: Props) {
             </button>
           </section>
         )}
+        <Choices<HarmonySettings['diagram']>
+          label="Diagram"
+          value={diagram}
+          options={[
+            { value: 'focused', label: 'Focused' },
+            { value: 'reference', label: 'Reference' },
+          ]}
+          change={(diagram) => update({ diagram })}
+        />
         {relationship === 'monochromatic' ? (
-          <p className="harmony-wide">Pure hue, tint, tone and shade</p>
+          <p className="note">Pure hue, tint, tone and shade</p>
         ) : (
           <Choices<HarmonySettings['variation']>
             label="Palette variation"
@@ -212,7 +169,7 @@ export function HarmonyInspector({ tool, selected, format, setFormat }: Props) {
             change={(variation) => update({ variation })}
           />
         )}
-        <label className="mix-field harmony-wide">
+        <label className="field note">
           <span>
             Variation strength <output>{Math.round(strength * 100)}%</output>
           </span>
@@ -226,77 +183,6 @@ export function HarmonyInspector({ tool, selected, format, setFormat }: Props) {
           />
         </label>
       </fieldset>
-      <section className="harmony-results" aria-label="Harmony palette">
-        <div className="harmony-copy">
-          <Choices
-            label="Copy format"
-            value={format}
-            options={options(copyFormats)}
-            change={setFormat}
-          />
-          <button
-            type="button"
-            className="harmony-copy-all"
-            onClick={() =>
-              void copy(palette.map((color) => colorCode(color.hex, format)).join('\n'), 'Palette')
-            }
-          >
-            Copy palette
-          </button>
-        </div>
-        <ul className="harmony-palette">
-          {palette.map((color) => (
-            <li key={color.id}>
-              <span
-                className="harmony-chip"
-                style={{ backgroundColor: color.hex }}
-                aria-hidden="true"
-              />
-              <span>
-                {color.name}
-                <br />
-                <code>{color.hex}</code>
-              </span>
-              <button
-                type="button"
-                aria-label={`Copy ${color.name} ${format}`}
-                onClick={() => void copy(colorCode(color.hex, format), color.name)}
-              >
-                <Copy />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {selected?.harmony && (
-        <section className="harmony-selection" aria-label="Selected rear color">
-          <h3>{selected.name}</h3>
-          {copyFormats.map((encoding) => (
-            <div className="mix-code" key={encoding}>
-              <span>{encoding}</span>
-              <code>{colorCode(selected.hex, encoding)}</code>
-              <button
-                type="button"
-                aria-label={'Copy selected ' + encoding}
-                onClick={() => void copy(colorCode(selected.hex, encoding), encoding)}
-              >
-                <Copy />
-              </button>
-            </div>
-          ))}
-        </section>
-      )}
-      <p role="status" className="mix-status">
-        {feedback.message}
-      </p>
-      {feedback.fallback && (
-        <textarea
-          readOnly
-          aria-label="Color values to copy"
-          value={feedback.fallback}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-      )}
-    </aside>
+
   )
 }

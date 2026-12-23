@@ -161,7 +161,7 @@ export class Instrument {
     this.animation = undefined
     this.finishSnap = undefined
   }
-  private tween(animate: boolean, flip: boolean, apply: (t: number) => void) {
+  private tween(animate: boolean, flip: boolean, duration: number, apply: (t: number) => void) {
     this.stop()
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     const finish = () => {
@@ -172,7 +172,7 @@ export class Instrument {
     if (!animate || reduced.matches || (flip && this.flat)) return finish()
     // Use the browser timing function as the clock for the object transform.
     const effect = new KeyframeEffect(null, [], {
-      duration: flip ? 250 : 150,
+      duration,
       fill: 'both',
       easing: flip ? 'cubic-bezier(.77,0,.175,1)' : 'cubic-bezier(.2,0,0,1)',
     })
@@ -191,7 +191,9 @@ export class Instrument {
   align(layer: Layer, animate: boolean) {
     const amount = correction(relative(this.pose)) * (layer === 'rim' ? -1 : 1)
     const initial = { ...this.pose }
-    this.tween(animate && Math.abs(amount) > 0.01, false, (t) => {
+    // Short corrections settle sooner while a half-step keeps the 150 ms budget.
+    const duration = 150 * Math.max(0.5, Math.abs(amount) / 15)
+    this.tween(animate && Math.abs(amount) > 0.01, false, duration, (t) => {
       Object.assign(this.pose, initial)
       turn(this.pose, layer, amount * t)
     })
@@ -203,7 +205,9 @@ export class Instrument {
     this.pose.face = this.pose.face === 'front' ? 'rear' : 'front'
     const end = this.pose.face === 'front' ? 0 : 180
     this.changed()
-    this.tween(animate, true, (t) => {
+    const distance = Math.abs(end - start)
+    const duration = 250 * Math.max(0.5, distance / 180)
+    this.tween(animate && distance > 0.01, true, duration, (t) => {
       this.flipAngle = t === 1 ? end : start + (end - start) * t
     })
   }

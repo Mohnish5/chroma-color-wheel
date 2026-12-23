@@ -1,22 +1,39 @@
-import { useLayoutEffect, useReducer, useState } from 'react'
-import {
-  Box,
-  ChevronDown,
-  FlipHorizontal2,
-  Minus,
-  Orbit,
-  Plus,
-  RotateCcw,
-  RotateCw,
-  Scan,
-  Square,
-} from 'lucide-react'
+import { useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { ChevronDown, Maximize, Minimize, Minus, Moon, Orbit, Plus, RotateCcw, RotateCw, Sun } from 'lucide-react'
 import { wrap, type Layer } from '../interaction/angles'
 import { Instrument } from '../interaction/instrument'
-import { exposed } from '../interaction/pick'
+import { exposed, type Sample } from '../interaction/pick'
 import { Viewport } from '../wheel/render/Viewport'
-import { MixingInspector } from './MixingInspector'
-import { HarmonyInspector, type HarmonyCopyFormat } from './HarmonyInspector'
+import { MixingControls } from './MixingInspector'
+import { HarmonyControls } from './HarmonyInspector'
+import { ColorInspector } from './ColorInspector'
+import { copyFormats, type CopyFormat } from '../color/readouts'
+import { CopyColor } from './CopyColor'
+import { Tooltips } from './Tooltips'
+import { Palette } from './Palette'
+
+const compactView = matchMedia('(width < 60rem), (height < 40rem)')
+const compactPanels = matchMedia('(width < 42.5rem), (height < 40rem)')
+const subscribeView = (notify: () => void) => {
+  compactView.addEventListener('change', notify)
+  return () => compactView.removeEventListener('change', notify)
+}
+const subscribePanels = (notify: () => void) => {
+  compactPanels.addEventListener('change', notify)
+  return () => compactPanels.removeEventListener('change', notify)
+}
+
+function storedPreference(key: string) {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+function storePreference(key: string, value: string) {
+  try { localStorage.setItem(key, value) } catch { /* Storage may be blocked. */ }
+}
+
+function toggleSnap(tool: Instrument) {
+  tool.change(() => { tool.snap = !tool.snap }, tool.snap ? undefined : 'mask')
+}
 
 function Stepper({ tool, layer }: { tool: Instrument; layer: Layer }) {
   const title = layer === 'mask' ? 'Mask' : 'Rim'
@@ -29,186 +46,286 @@ function Stepper({ tool, layer }: { tool: Instrument; layer: Layer }) {
         tool.step(layer, (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey && !tool.snap ? 1 : 30))
       }}
     >
-      <button aria-label={title + ' counterclockwise'} onClick={() => tool.step(layer, -30)}>
+      <button aria-label={title + ' counterclockwise'} data-tooltip={title + ' counterclockwise'} onClick={() => tool.step(layer, -30)}>
         <RotateCcw />
       </button>
       <span>
         {title} <output>{wrap(Math.round(tool.angles[layer]))}°</output>
       </span>
-      <button aria-label={title + ' clockwise'} onClick={() => tool.step(layer, 30)}>
+      <button aria-label={title + ' clockwise'} data-tooltip={title + ' clockwise'} onClick={() => tool.step(layer, 30)}>
         <RotateCw />
       </button>
     </div>
   )
 }
 
+
 export function Workspace() {
-  const [tool] = useState(() => new Instrument())
-  const [format, setFormat] = useState<HarmonyCopyFormat>('HEX')
+  const [tool] = useState(() => {
+    const instrument = new Instrument()
+    instrument.snap = storedPreference('chroma-snap') !== 'false'
+    return instrument
+  })
+  const [format, setFormat] = useState<CopyFormat>(() =>
+    copyFormats.find((item) => item === storedPreference('chroma-copy-format')) ?? 'HEX',
+  )
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'dark')
+  const [tab, setTab] = useState<'controls' | 'color'>('controls')
+  const [controlsOpen, setControlsOpen] = useState(true)
+  const [colorOpen, setColorOpen] = useState(true)
+  const [focused, setFocused] = useState(false)
   const [, render] = useReducer((n) => n + 1, 0)
+  const app = useRef<HTMLDivElement>(null)
+  const colorPanel = useRef<HTMLElement>(null)
+  const viewButton = useRef<HTMLButtonElement>(null)
+  const fullscreenButton = useRef<HTMLButtonElement>(null)
+  const exitButton = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const nativeFullscreen = useRef(false)
+  const restoreFocus = useRef(false)
+  const viewInMenu = useSyncExternalStore(subscribeView, () => compactView.matches)
+  const panelsInTabs = useSyncExternalStore(subscribePanels, () => compactPanels.matches)
+
   useLayoutEffect(() => {
     tool.changed = render
-    return () => {
-      tool.changed = () => {}
-    }
+    return () => { tool.changed = () => {} }
   }, [tool])
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+    storePreference('chroma-theme', theme)
+  }, [theme])
+  const snap = tool.snap
+  useEffect(() => { storePreference('chroma-snap', String(snap)) }, [snap])
+  useEffect(() => { storePreference('chroma-copy-format', format) }, [format])
+  useLayoutEffect(() => {
+    if (focused) exitButton.current?.focus()
+    else if (restoreFocus.current) {
+      restoreFocus.current = false
+      ;(viewInMenu ? viewButton : fullscreenButton).current?.focus()
+    }
+  }, [focused, viewInMenu])
+  useEffect(() => {
+    function fullscreenChanged() {
+      if (document.fullscreenElement === app.current) nativeFullscreen.current = true
+      else if (nativeFullscreen.current) {
+        nativeFullscreen.current = false
+        setFocused(false)
+      }
+    }
+    function escape(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape' && !document.fullscreenElement && !app.current?.querySelector(':popover-open'))
+        setFocused(false)
+    }
+    document.addEventListener('fullscreenchange', fullscreenChanged)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('fullscreenchange', fullscreenChanged)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [])
+
   const { face } = tool.pose
   const samples = exposed(tool.pose, tool.frontColors, tool.rearPlate)
-  const selected = tool.selected[face]
-  const zoom = (by: number) =>
+  const selected = samples.find((sample) => sample.id === tool.selected[face]?.id)
+  const select = (sample?: Sample) => tool.change(() => { tool.selected[face] = sample })
+  const zoom = (by: number) => tool.change(() => {
+    tool.view.zoom = Math.round((tool.view.zoom + by) * 10) / 10
+  })
+  const closeMenu = () => {
+    if (menu.current?.matches(':popover-open')) menu.current.hidePopover()
+  }
+  const runViewCommand = (command: () => void) => {
+    command()
+    closeMenu()
+    if (viewInMenu) viewButton.current?.focus()
+  }
+  function tiltKeys(event: KeyboardEvent) {
+    if (!tool.inspect || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
+    event.preventDefault()
     tool.change(() => {
-      tool.view.zoom = Math.round((tool.view.zoom + by) * 10) / 10
+      const axis = ['ArrowUp', 'ArrowDown'].includes(event.key) ? 'pitch' : 'yaw'
+      const step = ['ArrowUp', 'ArrowLeft'].includes(event.key) ? -5 : 5
+      tool.view[axis] = Math.max(-35, Math.min(35, tool.view[axis] + step))
     })
-  return (
+  }
+  function enterFocus() {
+    closeMenu()
+    restoreFocus.current = true
+    setFocused(true)
+    void app.current?.requestFullscreen?.().catch(() => {})
+  }
+  async function exitFocus() {
+    if (document.fullscreenElement === app.current) await document.exitFullscreen().catch(() => {})
+    setFocused(false)
+  }
+  function showColor() {
+    setColorOpen(true)
+    setTab('color')
+    requestAnimationFrame(() => {
+      const target = selected ? colorPanel.current?.querySelector('h2') : colorPanel.current?.querySelector('select')
+      target?.focus({ preventScroll: true })
+      colorPanel.current?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+  const shortcuts = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.repeat || event.defaultPrevented) return
+    if (event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable]')) return
+    switch (event.code) {
+      case 'KeyM': if (tool.pose.face !== 'front') tool.flip(false); break
+      case 'KeyH': if (tool.pose.face !== 'rear') tool.flip(false); break
+      case 'KeyR': tool.change(() => tool.reset()); break
+      case 'KeyS': toggleSnap(tool); break
+      case 'KeyI': if (!focused) showColor(); break
+      default: return
+    }
+    event.preventDefault()
+  })
+  useEffect(() => {
+    const handle = (event: globalThis.KeyboardEvent) => shortcuts(event)
+    document.addEventListener('keydown', handle)
+    return () => document.removeEventListener('keydown', handle)
+  }, [])
+  const viewActions = (
     <>
-      <header>
-        <div className="identity">
-          <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-            <circle
-              cx="13"
-              cy="13"
-              r="10"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="5"
-              pathLength="12"
-              strokeDasharray=".8 .2"
-            />
-            <circle cx="13" cy="13" r="2" fill="currentColor" />
-          </svg>
-          <h1>Chroma</h1>
-          <span aria-live="polite">{face === 'front' ? 'Front · Mixing' : 'Rear · Harmony'}</span>
+      {!tool.flat && <button className="tilt" aria-pressed={tool.inspect}
+        onKeyDown={tiltKeys} onClick={() => runViewCommand(() => tool.change(() => { tool.inspect = !tool.inspect }))}>
+        <Orbit />{tool.inspect && viewInMenu ? 'Exit tilt' : 'Tilt'}
+      </button>}
+      {!tool.unavailable && (
+        <div className="segmented" role="group" aria-label="Wheel rendering">
+          <button aria-pressed={!tool.flat} data-tooltip="Show 3D wheel" aria-label="Show 3D wheel"
+            onClick={() => runViewCommand(() => { if (tool.flat) tool.setFlat(false) })}>3D</button>
+          <button aria-pressed={tool.flat} data-tooltip="Show flat wheel" aria-label="Show flat wheel"
+            onClick={() => runViewCommand(() => { if (!tool.flat) tool.setFlat(true) })}>Flat</button>
         </div>
-        <button className="flip" onClick={(e) => tool.flip(e.detail !== 0)}>
-          <FlipHorizontal2 />
-          Flip wheel
-        </button>
-        <fieldset disabled={tool.flipping}>
-          <label>
-            <input
-              type="checkbox"
-              checked={tool.snap}
-              onChange={() =>
-                tool.change(() => {
-                  tool.snap = !tool.snap
-                }, 'mask')
-              }
-            />
-            Snap
+      )}
+      <div className="zoom">
+        <button className="icon-button" data-tooltip="Zoom out" aria-label="Zoom out" disabled={tool.view.zoom <= 0.7} onClick={() => zoom(-0.1)}><Minus /></button>
+        <output aria-label="Wheel zoom">{Math.round(tool.view.zoom * 100)}%</output>
+        <button className="icon-button" data-tooltip="Zoom in" aria-label="Zoom in" disabled={tool.view.zoom >= 1.5} onClick={() => zoom(0.1)}><Plus /></button>
+      </div>
+      <button className="icon-button" data-tooltip="Reset view · Alt+Shift+R" aria-label="Reset view" aria-keyshortcuts="Alt+Shift+R"
+        onClick={() => runViewCommand(() => tool.change(() => tool.reset()))}><RotateCcw />{viewInMenu && 'Reset view'}</button>
+      {!focused && <button ref={fullscreenButton} className="icon-button" data-tooltip="Fullscreen" aria-label="Fullscreen" onClick={enterFocus}>
+        <Maximize />{viewInMenu && 'Fullscreen'}
+      </button>}
+      <button className="icon-button" data-tooltip={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
+        aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
+        onClick={() => runViewCommand(() => setTheme(theme === 'dark' ? 'light' : 'dark'))}>
+        {theme === 'dark' ? <Sun /> : <Moon />}{viewInMenu && (theme === 'dark' ? 'Light theme' : 'Dark theme')}
+      </button>
+    </>
+  )
+
+  const controlsPanel = (
+    <aside id="controls-panel" className="dock controls" role={panelsInTabs ? 'tabpanel' : undefined}
+      aria-labelledby={panelsInTabs ? 'controls-tab' : undefined} aria-label={panelsInTabs ? undefined : 'Face controls'}>
+      <div className="dock-heading">
+        <h2>{face === 'front' ? 'Mixing' : 'Harmony'}</h2>
+        <button className="icon-button collapse" aria-controls="controls-content" aria-expanded={controlsOpen}
+          aria-label={controlsOpen ? 'Collapse controls' : 'Expand controls'}
+          title={controlsOpen ? 'Collapse controls' : 'Expand controls'} onClick={() => setControlsOpen(!controlsOpen)}><ChevronDown /></button>
+      </div>
+      <div id="controls-content" className="dock-content">
+        {face === 'front' ? <MixingControls tool={tool} /> : <HarmonyControls tool={tool} />}
+        <fieldset className="rotation" disabled={tool.flipping}>
+          <legend>Rotation</legend>
+          <label className="checkbox">
+            <input type="checkbox" checked={tool.snap} aria-keyshortcuts="Alt+Shift+S" onChange={() => toggleSnap(tool)} />
+            Snap to 30°
           </label>
-          <div className="buttons">
-            {!tool.flat && (
-              <button
-                aria-pressed={tool.inspect}
-                onClick={() =>
-                  tool.change(() => {
-                    tool.inspect = !tool.inspect
-                  })
-                }
-                onKeyDown={(e) => {
-                  if (
-                    !tool.inspect ||
-                    !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)
-                  )
-                    return
-                  e.preventDefault()
-                  tool.change(() => {
-                    const axis = ['ArrowUp', 'ArrowDown'].includes(e.key) ? 'pitch' : 'yaw'
-                    tool.view[axis] = Math.max(
-                      -35,
-                      Math.min(
-                        35,
-                        tool.view[axis] + (['ArrowUp', 'ArrowLeft'].includes(e.key) ? -5 : 5),
-                      ),
-                    )
-                  })
-                }}
-              >
-                <Orbit />
-                Inspect
-              </button>
-            )}
-            {!tool.unavailable && (
-              <button
-                title={tool.flat ? 'Show 3D wheel' : 'Show flat wheel'}
-                aria-label={tool.flat ? 'Show 3D wheel' : 'Show flat wheel'}
-                onClick={() => tool.setFlat(!tool.flat)}
-              >
-                {tool.flat ? <Box /> : <Square />}
-              </button>
-            )}
-            <button
-              title="Zoom out"
-              aria-label="Zoom out"
-              disabled={tool.view.zoom <= 0.7}
-              onClick={() => zoom(-0.1)}
-            >
-              <Minus />
-            </button>
-            <span>{Math.round(tool.view.zoom * 100)}%</span>
-            <button
-              title="Zoom in"
-              aria-label="Zoom in"
-              disabled={tool.view.zoom >= 1.5}
-              onClick={() => zoom(0.1)}
-            >
-              <Plus />
-            </button>
-            <button
-              title="Reset view"
-              aria-label="Reset view"
-              onClick={() => tool.change(() => tool.reset())}
-            >
-              <Scan />
-            </button>
-          </div>
-        </fieldset>
-      </header>
-      <main className="with-inspector">
-        <div className="wheel-workspace">
-          <div className="stage">
-            <Viewport tool={tool} />
-          </div>
-          <p>
-            {tool.inspect
-              ? 'Drag to tilt · Turn off Inspect to rotate discs'
-              : 'Drag the mask or rim to rotate · Tap a color to identify it'}
-          </p>
-        </div>
-        {face === 'front' ? (
-          <MixingInspector tool={tool} selected={selected} />
-        ) : (
-          <HarmonyInspector tool={tool} selected={selected} format={format} setFormat={setFormat} />
-        )}
-      </main>
-      <footer>
-        <fieldset disabled={tool.flipping}>
           <Stepper layer="mask" tool={tool} />
           <Stepper layer="rim" tool={tool} />
         </fieldset>
-        <div className="sample">
-          <i style={{ backgroundColor: selected?.hex }} />
-          <select
-            aria-label="Exposed color"
-            value={samples.some((sample) => sample.id === selected?.id) ? selected?.id : ''}
-            disabled={tool.flipping}
-            onChange={(e) =>
-              tool.change(() => {
-                tool.selected[face] = samples.find((s) => s.id === e.target.value)
-              })
-            }
-          >
-            <option value="">Select a color</option>
-            {samples.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown />
-          <output>{selected?.hex}</output>
+        <details className="shortcut-help">
+          <summary>Keyboard shortcuts</summary>
+          <p className="note">Hold Alt+Shift, then press M for Mixing, H for Harmony, R to reset the view, S for snap, or I for Color.</p>
+        </details>
+      </div>
+    </aside>
+  )
+  const inspectorPanel = (
+    <aside id="color-panel" className="dock color" ref={colorPanel} role={panelsInTabs ? 'tabpanel' : undefined}
+      aria-labelledby={panelsInTabs ? 'color-tab' : undefined} aria-label={panelsInTabs ? undefined : 'Color inspector'}>
+      <div className="dock-heading">
+        <h2 tabIndex={-1}>Color</h2>
+        <button className="icon-button collapse" aria-controls="color-content" aria-expanded={colorOpen}
+          aria-label={colorOpen ? 'Collapse color inspector' : 'Expand color inspector'}
+          title={colorOpen ? 'Collapse color inspector' : 'Expand color inspector'} onClick={() => setColorOpen(!colorOpen)}><ChevronDown /></button>
+      </div>
+      <div id="color-content" className="dock-content">
+        <ColorInspector tool={tool} selected={selected} samples={samples} select={select} preferred={format} />
+      </div>
+    </aside>
+  )
+  const stage = (
+    <main className="stage" aria-label={face === 'front' ? 'Mixing wheel' : 'Harmony wheel'} data-tilt={tool.inspect}>
+      <Viewport tool={tool} />
+    </main>
+  )
+  const strip = (
+    <Palette tool={tool} selected={selected} select={select} format={format} setFormat={setFormat} />
+  )
+  return (
+    <div className="workspace" data-focus={focused} data-controls={controlsOpen} data-color={colorOpen} data-tab={tab} ref={app}>
+      <header className="toolbar">
+        <h1 className="identity">
+          <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true">
+            <circle cx="13" cy="13" r="10" fill="none" stroke="currentColor" strokeWidth="5" pathLength="12" strokeDasharray=".8 .2" />
+            <circle cx="13" cy="13" r="2" fill="currentColor" />
+          </svg>
+          <span>Chroma</span>
+        </h1>
+        <div className="segmented faces" role="group" aria-label="Wheel face">
+          {(['front', 'rear'] as const).map((side) => (
+            <button key={side} aria-pressed={face === side} aria-keyshortcuts={side === 'front' ? 'Alt+Shift+M' : 'Alt+Shift+H'} onClick={(event) => {
+              if (side !== face) tool.flip(event.detail !== 0)
+            }}>{side === 'front' ? 'Mixing' : 'Harmony'}</button>
+          ))}
         </div>
-      </footer>
-    </>
+        <div className="toolbar-end">
+          {viewInMenu ? (
+            <>
+              <button ref={viewButton} popoverTarget="view-commands" onKeyDown={tiltKeys}>{tool.inspect ? 'Tilt on' : 'View'}<ChevronDown /></button>
+              <div ref={menu} id="view-commands" popover="auto" className="view-popover">
+                <fieldset className="view-actions" disabled={tool.flipping}>{viewActions}</fieldset>
+              </div>
+            </>
+          ) : <fieldset className="view-actions" disabled={tool.flipping}>{viewActions}</fieldset>}
+          {focused && <button ref={exitButton} aria-label="Exit fullscreen" title="Exit fullscreen" onClick={() => void exitFocus()}>
+            <Minimize /><span className="exit-label">Exit</span>
+          </button>}
+        </div>
+      </header>
+      {!viewInMenu && controlsPanel}
+      {stage}
+      <p role="status" className="visually-hidden">{tool.unavailable ? '3D unavailable. Using flat view.' : ''}</p>
+      {!viewInMenu && inspectorPanel}
+      <section className="selection-summary" aria-label="Current color">
+        <button className="summary-open" aria-controls="color-panel" onClick={showColor}>
+          {selected && <i style={{ backgroundColor: selected.hex }} />}
+          <span>{selected?.name ?? 'Choose a color'}{selected && <code dir="ltr">{selected.hex}</code>}</span>
+          <ChevronDown />
+        </button>
+        {selected && <CopyColor value={selected.hex} label="Copy HEX" />}
+      </section>
+      {strip}
+      <div className="panel-tabs segmented" role="tablist" aria-label="Workspace panels">
+        {(['controls', 'color'] as const).map((panel) => (
+          <button key={panel} id={panel + '-tab'} role="tab" aria-controls={panel + '-panel'}
+            aria-selected={panel === tab} tabIndex={panel === tab ? 0 : -1} onClick={() => setTab(panel)}
+            onKeyDown={(event) => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+              event.preventDefault()
+              const next = event.key === 'Home' ? 'controls' : event.key === 'End' ? 'color' : panel === 'controls' ? 'color' : 'controls'
+              setTab(next)
+              document.getElementById(next + '-tab')?.focus()
+            }}>{panel === 'controls' ? 'Controls' : 'Color'}</button>
+        ))}
+      </div>
+      {viewInMenu && controlsPanel}
+      {viewInMenu && inspectorPanel}
+      <Tooltips />
+    </div>
   )
 }
