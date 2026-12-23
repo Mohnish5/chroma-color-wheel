@@ -1,12 +1,14 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { additives, models } from '../color/mixing'
 import { fromHex, hex } from '../color/color'
 import { ryb } from '../color/ryb'
+import { variations } from '../color/harmony'
 import { nearestValue } from '../color/value'
 import type { Instrument } from '../interaction/instrument'
 import type { Sample } from '../interaction/pick'
 import { channelRanges, colorCode, copyFormats, editColor, type CopyFormat } from '../color/readouts'
 import { CopyColor } from './CopyColor'
+import { Disclosure } from './layout'
 
 function source(sample: Sample) {
   if (sample.id.includes('/')) return 'Window'
@@ -15,11 +17,23 @@ function source(sample: Sample) {
   return 'Rim'
 }
 
-function ColorValues({ selected, preferred }: { selected: Sample; preferred: CopyFormat }) {
+function colorTitle(sample: Sample) {
+  if (sample.mixing) return ryb.find((family) => family.hex === sample.hex.toUpperCase())?.name ?? 'Mix result'
+  if (sample.harmony?.variation) {
+    const { variation, strength } = sample.harmony
+    return Math.round(strength * 100) + '% ' + variations[variation]!.toLowerCase()
+  }
+  return source(sample) === 'Window' ? 'Pure hue' : source(sample)
+}
+
+function ColorValues({ selected, preferred }: {
+  selected: Sample
+  preferred: CopyFormat
+}) {
   const hint = useId()
-  const [editing, setEditing] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
   const [format, setFormat] = useState(preferred)
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(() => colorCode(selected.hex, preferred))
   const [error, setError] = useState('')
   const [preview, setPreview] = useState<{ hex: string; clipped: boolean }>()
   const active = preview?.hex ?? selected.hex
@@ -36,27 +50,25 @@ function ColorValues({ selected, preferred }: { selected: Sample; preferred: Cop
   return (
     <>
       <div className="flat-swatch" style={{ backgroundColor: active }} aria-hidden="true" />
-      <h3>{preview ? 'Edited preview' : selected.name}</h3>
-      {rows(copyFormats.slice(0, 3))}
-      <details className="more-formats">
-        <summary>More formats</summary>
+      <h3>{preview ? 'Edited preview' : colorTitle(selected)}</h3>
+      <Disclosure section="values" label="Color values">
+        {rows(copyFormats.slice(0, 3))}
+      </Disclosure>
+      <Disclosure section="formats" label="More formats" className="more-formats">
         {rows(copyFormats.slice(3))}
         <p className="note">CMYK is a profile-independent approximation.</p>
-      </details>
-      <details className="color-editor" open={editing} onToggle={(event) => {
-        if (event.currentTarget.open && !editing) {
-          setFormat(preferred)
-          setDraft(colorCode(active, preferred))
-        }
-        setEditing(event.currentTarget.open)
+      </Disclosure>
+      <Disclosure section="editor" label="Edit color" className="color-editor" onOpen={() => {
+        setFormat(preferred)
+        setError('')
+        setDraft(colorCode(active, preferred))
       }}>
-        <summary>Edit color</summary>
-        {editing && (
           <form onSubmit={(event) => {
             event.preventDefault()
             const result = editColor(draft, format)
             if ('error' in result) {
               setError(result.error)
+              input.current?.focus()
               return
             }
             setPreview(result)
@@ -76,12 +88,12 @@ function ColorValues({ selected, preferred }: { selected: Sample; preferred: Cop
             </label>
             <label className="field">
               <span>{format} value</span>
-              <input type="text" value={draft} aria-describedby={hint} aria-invalid={!!error}
+              <input ref={input} type="text" value={draft} aria-describedby={error ? hint + '-error ' + hint : hint} aria-invalid={!!error}
                 spellCheck={false} autoCapitalize="none" autoComplete="off" dir="ltr"
                 onChange={(event) => { setDraft(event.target.value); setError('') }} />
             </label>
             <p className="note" id={hint}>{channelRanges[format]}</p>
-            {error && <p className="edit-error" role="alert">{error}</p>}
+            {error && <p className="edit-error" id={hint + '-error'} role="alert">{error}</p>}
             <div className="editor-actions">
               <button type="submit">Apply preview</button>
               {preview && <button type="button" onClick={() => {
@@ -91,8 +103,7 @@ function ColorValues({ selected, preferred }: { selected: Sample; preferred: Cop
               }}>Restore</button>}
             </div>
           </form>
-        )}
-      </details>
+      </Disclosure>
       {preview && <p className="note preview-note" role="status">
         {preview.clipped ? 'Preview clipped to sRGB. ' : ''}Wheel sample · {selected.name}
       </p>}
@@ -118,6 +129,7 @@ export function ColorInspector({ tool, samples, selected, select, preferred }: {
   const harmony = selected?.harmony
   return (
     <div className="inspector-content">
+      <Disclosure section="sample" label="Sample selection">
       <label className="field">
         <span>Exposed color</span>
         <select value={selected?.id ?? ''} disabled={tool.flipping}
@@ -130,9 +142,11 @@ export function ColorInspector({ tool, samples, selected, select, preferred }: {
           ))}
         </select>
       </label>
+      </Disclosure>
       {selected ? (
         <section className={harmony ? 'sample-details harmony-selection' : 'sample-details'}>
           <ColorValues key={selected.id + ':' + selected.hex} selected={selected} preferred={preferred} />
+          <Disclosure section="context" label={mixing ? 'Mix recipe' : 'Color information'} className="context-section">
           {mixing ? (
             <div className="sample-context">
               <dl>
@@ -140,19 +154,17 @@ export function ColorInspector({ tool, samples, selected, select, preferred }: {
                 <dd><i style={{ backgroundColor: ryb[mixing.base]!.hex }} />{ryb[mixing.base]!.name}</dd>
                 <dt>Added</dt>
                 <dd><i style={{ backgroundColor: hex(additives[mixing.row]!.color) }} />{additives[mixing.row]!.name}</dd>
-                <dt>Result</dt>
-                <dd><i style={{ backgroundColor: selected.hex }} /><code dir="ltr">{selected.hex}</code></dd>
               </dl>
               <p className="note">{models[tool.mixing.model]} · {Math.round(tool.mixing.ratio * 100)}% added</p>
             </div>
           ) : harmony ? (
             <p className="sample-context note">
-              {source(selected)} · {harmony.member ? 'In active relationship' : 'Outside active relationship'}
-              {harmony.variation > 0 && ' · ' + Math.round(harmony.strength * 100) + '% strength'}
+              {harmony.member ? 'In active relationship' : 'Outside active relationship'}
             </p>
           ) : (
-            <p className="sample-context note">{source(selected)} · Nearest value {nearestValue(fromHex(selected.hex)) + 1} of 10</p>
+            <p className="sample-context note">Nearest value {nearestValue(fromHex(selected.hex)) + 1} of 10</p>
           )}
+          </Disclosure>
         </section>
       ) : <p className="note">Select a color on the wheel or palette.</p>}
     </div>

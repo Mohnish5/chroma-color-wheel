@@ -25,17 +25,69 @@ Verification on Windows with Node 24 and headless Edge
 - Seven Playwright journeys passed in Edge, covering rendered 3D and flat colors, model and ratio changes, clipboard, flipping, fallback and a 320px inspector. Real mobile hardware remains unverified.
 
 ## 4. Rear-side harmony engine
-**Implemented. Awaiting approval for Phase 5.** Nine relationships drive real rear apertures, a focused or reference diagram and a live palette. RYB and digital HSL-based RGB use separate color families with the same 30° mechanics. The rear inspector supports key selection, relationship spacing, custom offsets, variation strength, and palette or selected-color copying as HEX, RGB or HSL. See the [reverse print conventions](WHEEL_SPEC.md#reverse-print-and-mask).
+**Implemented.** Nine relationships drive real rear apertures, a focused or reference diagram and a live palette. RYB and digital HSL-based RGB use separate color families with the same 30° mechanics. The rear inspector supports key selection, relationship spacing, custom offsets, variation strength, and palette or selected-color copying as HEX, RGB or HSL. See the [reverse print conventions](WHEEL_SPEC.md#reverse-print-and-mask).
 
 - `npm test` passed 25 unit tests. `npm run build` passed type checking and production output with the existing Vite size advisory.
 - Nine Playwright journeys passed in Edge with no page or console errors. Checks include live key changes during drag, 3D variation pixels against selected hex values, flat-mode picking, palette and individual copying, clipboard denial, phone and tablet reflow, and independent state through flips.
 - Captured complementary, triadic and tetradic screenshots and reviewed phone and tablet layouts. Real mobile hardware remains unverified.
 
 ## 5. Professional workspace and copying
-Integrate model and face controls, reset, orientation, flat and fullscreen views, themes, responsive inspector and live palette. Complete when all exposed samples can be inspected and copied individually, palettes follow motion in order, whole-set copy works, denial is recoverable and lighting never changes codes.
+**Implemented.** The two faces share the responsive workspace, themed controls, flat and fullscreen views, editable inspector and connected palette. All seven formats support individual and ordered palette copying. Edits preview separately from the instrument. Clipboard denial exposes the text for manual copying. See [workspace decisions](DESIGN.md).
+
+### Phase 5 review
+
+Scope covers Mixing and Harmony from wheel interaction to clipboard, across both themes. The review followed AGENTS.md, PRODUCT.md, DESIGN.md and WHEEL_SPEC.md. The changes stay in the React workspace, native controls and CSS tokens. The Three.js assembly, mechanical controller and color engine are unchanged.
+
+| Domain | Evidence inspected | Result |
+| --- | --- | --- |
+| Accessibility | Palette keyboard order, editor errors, focus and copy fallback | 2 fixed |
+| Layout | Edge desktop, portrait and landscape tablet, phone screenshots | 2 fixed |
+| Writing | Relationship description and inspector context | 1 fixed |
+| Typography | HSL, OKLCH and CIELAB line breaks in the inspector | 1 fixed |
+| Color | Both themes, flat chips and rendered window checks against semantic values | Clear |
+| UI | First selection, disclosure state, panel direction and tooltip behavior | 2 fixed |
+| Motion | Copy feedback, reduced motion, flip reversal and snap interruption | 1 fixed |
+
+Locations below are relative to `src/`.
+
+| Severity | Domain | Location | Before | After | Why |
+| --- | --- | --- | --- | --- | --- |
+| High | Layout | `workspace/Palette.tsx:79` | 168px cells clipped a copy button at 390px and left picks offscreen | Fit whole cells, snap and reveal the chosen cell in the rail | Keep the sample and its action together without scrolling the page |
+| Medium | Layout | `styles/workspace.css:173`, `workspace/Workspace.tsx:235` | Stacked Harmony fields pushed both steppers below the fold at 1366 × 768 | Pair short fields with labels and put Snap beside Rotation | Expose both layers while preserving target sizes |
+| Medium | Accessibility | `workspace/Palette.tsx:124` | Tab visited every copy action and front names omitted the caption | Tab reaches the active swatch and its copy action, arrows move between named swatches | Avoid up to twelve redundant stops |
+| Medium | Accessibility | `workspace/ColorInspector.tsx:77` | Invalid input described only the hint and focus stayed on Apply | Focus the input and link error and hint | Make correction possible immediately |
+| Medium | UI | `workspace/Workspace.tsx:67`, `workspace/ColorInspector.tsx:57` | Blank initial inspector and More formats closed between samples | Inspect the real top mix on entry and preserve disclosure state | Make the relationship between wheel and readout visible during comparison |
+| Medium | Motion | `styles/workspace.css:280` | 100ms crossfade even for repeated keyboard copies | Immediate check and status for 1.5s | Confirm success without delaying frequent actions |
+| Low | Writing | `workspace/HarmonyInspector.tsx:86`, `workspace/ColorInspector.tsx:19` | Repeated relationship, recipe and HEX | One explanation, contextual chip heading and one result row | Distinguish inputs from output |
+| Low | Typography | `styles/workspace.css:234` | Long values wrapped tightly against rules | Balance with vertical padding | Keep wrapped components readable |
+| Low | UI | `styles/workspace.css:161`, `workspace/Tooltips.tsx:9` | Up arrows for horizontal panels and lingering mouse labels | Directional chevrons and focus-aware dismissal | Show which edge moves and keep nearby fields clear |
+
+The wheel remains the focal point. Keep the single neutral stage and connected strip free of decorative cards, gradients and status badges.
+
+### Verification and verdict
+
+- `npm test` passed 29 unit tests. `npm run build` passed strict TypeScript and production bundling. The lazy 3D chunk still triggers Vite's size advisory (246 KB gzip). Development still logs the Three.Clock deprecation.
+- `$env:CHROMA_BROWSER='msedge'` followed by `npm run test:e2e` passed all 12 Playwright journeys against preview. These cover touch and pen emulation, rendered samples, keyboard access, clipboard denial, validation, interrupted turns and flips, reduced motion, fallback and webglcontextlost. Two focus-tooltip failures in the first run were corrected and the full suite rerun.
+- In Edge, inspected both faces at 1366 × 768, 820 × 1180, 390 × 844 and 320 × 568. Checked Analogous at 1024 × 768 and short landscape at 640 × 400. The 390px rail shows two complete cells. At 1024px all five Analogous swatches and both rotation rows fit. Extra settings and shortcut help can still scroll within the dock. Added all eleven custom offsets, selected the twelfth color with End and Enter, then entered and exited fullscreen. The final swatch was visible and focus returned to Fullscreen.
+- **Not verified** on physical iPhone, iPad, pen hardware or a screen reader. A narrow viewport exercises reflow but does not establish browser zoom or assistive technology behavior.
+
+**Motion review — Approve.** The copy transition was removed. The existing interruptible 75–150ms snap and up-to-250ms flip in `src/interaction/instrument.ts:191–210` preserve direct manipulation and immediate keyboard and reduced-motion behavior.
+
+**Interface review — Approve.** No high-impact findings remain in the reviewed scope. Phase 5 is complete. Phase 6 requires separate approval.
 
 ## 6. Additional color tools and exports
-Add local saved palettes, image extraction, eyedropper, grayscale comparison, contrast checking, color vision deficiency simulation, 60-30-10 previews, typography and branding previews and palette exports. Complete when selections round-trip through local saves and exports, supported tools work on shared data and unavailable browser APIs have explicit alternatives.
+
+### 6A. Workspace layout and saved palettes
+
+The two docks and the Mixing and Harmony trays open independently. Compact trays keep miniature swatches and a copy action. The expanded Mixing tray includes base, addition and result chips. Section disclosures and the layout reset apply to the workspace chrome. Fullscreen temporarily hides that chrome and restores the current arrangement on exit.
+
+Save a live palette as a snapshot or create a custom palette in the toolbar library. Saved colors use the engine's HEX validation and copy formats. Search, rename, duplicate, delete, add, remove, lock, randomize and reorder in the library. Drag handles and move buttons share the same order. Undo and redo cover the current session. Saved palettes and the working palette selection persist locally. Loading a saved palette replaces the tray until Show live is pressed.
+
+**Verified.** 29 unit tests and all 14 Edge browser tests passed. After correcting library clipping at 320px, rebuilt production and reran both Phase 6A journeys successfully. They cover independent collapse, reclaimed wheel space, reset, fullscreen and reload, and mobile palette creation, drag reordering, locking, undo and redo, search, loading and deletion. Checked both themes and saved Harmony snapshots in Edge at 1024, 820, 390 and 320px, with a narrow RTL check. Vite still reports the existing 3D chunk size advisory. Physical mobile hardware and browser zoom at 200% remain unverified.
+
+### 6B. Additional color tools and exports
+
+Planned tools include image extraction, eyedropper, grayscale comparison, contrast checking, color vision deficiency simulation, 60-30-10 previews, typography and branding previews and palette exports. Complete when selections round-trip through exports, supported tools work on shared data and unavailable browser APIs have explicit alternatives.
 
 ## 7. Design refinement, performance and testing
 Refine typography, materials, alignment, motion and accessibility. Complete when Vitest and Playwright cover the core flows, production builds cleanly, idle rendering stops, resource use stays stable and desktop, iPhone and iPad checks cover drag, flip, copying, keyboard, reduced motion, zoom and WebGL loss. Record actual measurements and outstanding device gaps.

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
-import { ChevronDown, Maximize, Minimize, Minus, Moon, Orbit, Plus, RotateCcw, RotateCw, Sun } from 'lucide-react'
+import { ChevronDown, LayoutTemplate, LibraryBig, Maximize, Minimize, Minus, Moon, Orbit, Plus, RotateCcw, RotateCw, Sun } from 'lucide-react'
 import { wrap, type Layer } from '../interaction/angles'
 import { Instrument } from '../interaction/instrument'
 import { exposed, type Sample } from '../interaction/pick'
@@ -11,6 +11,9 @@ import { copyFormats, type CopyFormat } from '../color/readouts'
 import { CopyColor } from './CopyColor'
 import { Tooltips } from './Tooltips'
 import { Palette } from './Palette'
+import { Disclosure, LayoutPreferences, useLayoutPreferences } from './layout'
+import { paletteColor, usePaletteLibrary } from './savedPalettes'
+import { PaletteLibrary, SavedPaletteTray } from './PaletteLibrary'
 
 const compactView = matchMedia('(width < 60rem), (height < 40rem)')
 const compactPanels = matchMedia('(width < 42.5rem), (height < 40rem)')
@@ -64,6 +67,8 @@ export function Workspace() {
   const [tool] = useState(() => {
     const instrument = new Instrument()
     instrument.snap = storedPreference('chroma-snap') !== 'false'
+    instrument.selected.front = exposed(instrument.pose, instrument.frontColors, instrument.rearPlate)
+      .find((sample) => sample.mixing?.row === 2)
     return instrument
   })
   const [format, setFormat] = useState<CopyFormat>(() =>
@@ -71,8 +76,11 @@ export function Workspace() {
   )
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'dark')
   const [tab, setTab] = useState<'controls' | 'color'>('controls')
-  const [controlsOpen, setControlsOpen] = useState(true)
-  const [colorOpen, setColorOpen] = useState(true)
+  const preferences = useLayoutPreferences()
+  const { layout, setOpen } = preferences
+  const { controls: controlsOpen, color: colorOpen } = layout
+  const library = usePaletteLibrary()
+  const libraryDialog = useRef<HTMLDialogElement>(null)
   const [focused, setFocused] = useState(false)
   const [, render] = useReducer((n) => n + 1, 0)
   const app = useRef<HTMLDivElement>(null)
@@ -159,10 +167,11 @@ export function Workspace() {
     setFocused(false)
   }
   function showColor() {
-    setColorOpen(true)
+    setOpen('color', true)
+    setOpen('sample', true)
     setTab('color')
     requestAnimationFrame(() => {
-      const target = selected ? colorPanel.current?.querySelector('h2') : colorPanel.current?.querySelector('select')
+      const target = selected && !panelsInTabs ? colorPanel.current?.querySelector('h2') : colorPanel.current?.querySelector('select')
       target?.focus({ preventScroll: true })
       colorPanel.current?.scrollIntoView({ block: 'nearest' })
     })
@@ -206,6 +215,10 @@ export function Workspace() {
       </div>
       <button className="icon-button" data-tooltip="Reset view · Alt+Shift+R" aria-label="Reset view" aria-keyshortcuts="Alt+Shift+R"
         onClick={() => runViewCommand(() => tool.change(() => tool.reset()))}><RotateCcw />{viewInMenu && 'Reset view'}</button>
+      {!focused && <button className="icon-button" data-tooltip="Reset workspace layout" aria-label="Reset workspace layout"
+        onClick={() => runViewCommand(() => { preferences.reset(); setTab('controls'); library.setWorking(undefined) })}>
+        <LayoutTemplate />{viewInMenu && 'Reset workspace layout'}
+      </button>}
       {!focused && <button ref={fullscreenButton} className="icon-button" data-tooltip="Fullscreen" aria-label="Fullscreen" onClick={enterFocus}>
         <Maximize />{viewInMenu && 'Fullscreen'}
       </button>}
@@ -224,23 +237,26 @@ export function Workspace() {
         <h2>{face === 'front' ? 'Mixing' : 'Harmony'}</h2>
         <button className="icon-button collapse" aria-controls="controls-content" aria-expanded={controlsOpen}
           aria-label={controlsOpen ? 'Collapse controls' : 'Expand controls'}
-          title={controlsOpen ? 'Collapse controls' : 'Expand controls'} onClick={() => setControlsOpen(!controlsOpen)}><ChevronDown /></button>
+          data-tooltip={controlsOpen ? 'Collapse controls' : 'Expand controls'} onClick={() => setOpen('controls', !controlsOpen)}><ChevronDown /></button>
       </div>
       <div id="controls-content" className="dock-content">
-        {face === 'front' ? <MixingControls tool={tool} /> : <HarmonyControls tool={tool} />}
-        <fieldset className="rotation" disabled={tool.flipping}>
-          <legend>Rotation</legend>
-          <label className="checkbox">
-            <input type="checkbox" checked={tool.snap} aria-keyshortcuts="Alt+Shift+S" onChange={() => toggleSnap(tool)} />
+        <Disclosure section={face === 'front' ? 'mixing' : 'harmony'} label={face === 'front' ? 'Mix settings' : 'Harmony settings'}>
+          {face === 'front' ? <MixingControls tool={tool} /> : <HarmonyControls tool={tool} />}
+        </Disclosure>
+        <Disclosure section="rotation" label="Rotation" className="rotation-section">
+          <label className="checkbox rotation-snap">
+            <input type="checkbox" checked={tool.snap} disabled={tool.flipping}
+              aria-keyshortcuts="Alt+Shift+S" onChange={() => toggleSnap(tool)} />
             Snap to 30°
           </label>
-          <Stepper layer="mask" tool={tool} />
-          <Stepper layer="rim" tool={tool} />
-        </fieldset>
-        <details className="shortcut-help">
-          <summary>Keyboard shortcuts</summary>
+          <fieldset className="rotation" aria-label="Disc rotation" disabled={tool.flipping}>
+            <Stepper layer="mask" tool={tool} />
+            <Stepper layer="rim" tool={tool} />
+          </fieldset>
+        </Disclosure>
+        <Disclosure section="shortcuts" label="Keyboard shortcuts" className="shortcut-help">
           <p className="note">Hold Alt+Shift, then press M for Mixing, H for Harmony, R to reset the view, S for snap, or I for Color.</p>
-        </details>
+        </Disclosure>
       </div>
     </aside>
   )
@@ -251,7 +267,7 @@ export function Workspace() {
         <h2 tabIndex={-1}>Color</h2>
         <button className="icon-button collapse" aria-controls="color-content" aria-expanded={colorOpen}
           aria-label={colorOpen ? 'Collapse color inspector' : 'Expand color inspector'}
-          title={colorOpen ? 'Collapse color inspector' : 'Expand color inspector'} onClick={() => setColorOpen(!colorOpen)}><ChevronDown /></button>
+          data-tooltip={colorOpen ? 'Collapse color inspector' : 'Expand color inspector'} onClick={() => setOpen('color', !colorOpen)}><ChevronDown /></button>
       </div>
       <div id="color-content" className="dock-content">
         <ColorInspector tool={tool} selected={selected} samples={samples} select={select} preferred={format} />
@@ -264,9 +280,18 @@ export function Workspace() {
     </main>
   )
   const strip = (
-    <Palette tool={tool} selected={selected} select={select} format={format} setFormat={setFormat} />
+    library.working ? <SavedPaletteTray palette={library.working} format={format}
+      showLive={() => library.setWorking(undefined)} edit={() => {
+        library.setEditing(library.working?.id)
+        libraryDialog.current?.showModal()
+      }} /> :
+      <Palette tool={tool} selected={selected} select={select} format={format} setFormat={setFormat} save={(name, colors) => {
+        library.create(name, colors.map((value) => paletteColor(value)!))
+        libraryDialog.current?.showModal()
+      }} />
   )
   return (
+    <LayoutPreferences.Provider value={preferences}>
     <div className="workspace" data-focus={focused} data-controls={controlsOpen} data-color={colorOpen} data-tab={tab} ref={app}>
       <header className="toolbar">
         <h1 className="identity">
@@ -284,6 +309,8 @@ export function Workspace() {
           ))}
         </div>
         <div className="toolbar-end">
+          {!focused && <button className="icon-button" aria-label="Open saved palettes" data-tooltip="Saved palettes"
+            onClick={() => libraryDialog.current?.showModal()}><LibraryBig /></button>}
           {viewInMenu ? (
             <>
               <button ref={viewButton} popoverTarget="view-commands" onKeyDown={tiltKeys}>{tool.inspect ? 'Tilt on' : 'View'}<ChevronDown /></button>
@@ -292,7 +319,7 @@ export function Workspace() {
               </div>
             </>
           ) : <fieldset className="view-actions" disabled={tool.flipping}>{viewActions}</fieldset>}
-          {focused && <button ref={exitButton} aria-label="Exit fullscreen" title="Exit fullscreen" onClick={() => void exitFocus()}>
+          {focused && <button ref={exitButton} aria-label="Exit fullscreen" data-tooltip="Exit fullscreen" onClick={() => void exitFocus()}>
             <Minimize /><span className="exit-label">Exit</span>
           </button>}
         </div>
@@ -325,7 +352,9 @@ export function Workspace() {
       </div>
       {viewInMenu && controlsPanel}
       {viewInMenu && inspectorPanel}
+      <PaletteLibrary dialog={libraryDialog} library={library} format={format} />
       <Tooltips />
     </div>
+    </LayoutPreferences.Provider>
   )
 }

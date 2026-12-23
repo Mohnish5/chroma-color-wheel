@@ -4,18 +4,20 @@ import type { Instrument } from '../interaction/instrument'
 
 function Choices<T extends string | number>({
   label,
+  compact,
   value,
   options,
   change,
 }: {
   label: string
+  compact?: string
   value: T
   options: readonly { value: T; label: string }[]
   change: (value: T) => void
 }) {
   return (
-    <label className="field">
-      <span>{label}</span>
+    <label className={compact ? 'field inline-field' : 'field'}>
+      <span>{compact ?? label}</span>
       <select
         aria-label={label}
         value={String(value)}
@@ -59,9 +61,10 @@ export function HarmonyControls({ tool }: { tool: Instrument }) {
   const families = hueFamilies(model)
   const update = (change: Partial<HarmonySettings>) => tool.setHarmony({ ...settings, ...change })
   return (
-      <fieldset className="settings" disabled={tool.flipping}>
+      <fieldset className="settings harmony-settings" disabled={tool.flipping}>
         <Choices<HarmonySettings['model']>
           label="Color model"
+          compact="Model"
           value={model}
           options={[
             { value: 'ryb', label: 'RYB' },
@@ -71,6 +74,7 @@ export function HarmonyControls({ tool }: { tool: Instrument }) {
         />
         <Choices
           label="Key color"
+          compact="Key color"
           value={key}
           options={families.map((family) => ({ label: family.name, value: family.index }))}
           change={(index) => tool.setRearKey(index)}
@@ -79,22 +83,23 @@ export function HarmonyControls({ tool }: { tool: Instrument }) {
           label="Relationship"
           value={relationship}
           options={(Object.keys(relationships) as HarmonySettings['relationship'][]).map(
-            (value) => ({ value, label: relationships[value][0] }),
+            (value) => ({ value, label: value === 'doubleSplit' ? 'Double split' : relationships[value][0] }),
           )}
           change={(relationship) => update({ relationship })}
         />
-        {relationship === 'doubleSplit' && <p className="note">{relationships[relationship][0]}</p>}
         <p className="note">{relationships[relationship][1]}</p>
         {relationship === 'analogous' && (
-          <>
+          <div className="analogous-options">
             <Choices
               label="Number of colors"
+              compact="Colors"
               value={analogousCount}
               options={options([3, 4, 5] as const)}
               change={(analogousCount) => update({ analogousCount })}
             />
             <Choices<1 | 2>
               label="Neighbor spacing"
+              compact="Spacing"
               value={analogousWidth}
               options={[
                 { value: 1, label: '30°' },
@@ -102,11 +107,12 @@ export function HarmonyControls({ tool }: { tool: Instrument }) {
               ]}
               change={(analogousWidth) => update({ analogousWidth })}
             />
-          </>
+          </div>
         )}
         {relationship === 'tetradic' && (
           <Choices
             label="Pair spacing"
+            compact="Pair spacing"
             value={spacing}
             options={degreeOptions.slice(0, 5)}
             change={(spacing) => update({ spacing })}
@@ -149,6 +155,7 @@ export function HarmonyControls({ tool }: { tool: Instrument }) {
         )}
         <Choices<HarmonySettings['diagram']>
           label="Diagram"
+          compact="Diagram"
           value={diagram}
           options={[
             { value: 'focused', label: 'Focused' },
@@ -161,6 +168,7 @@ export function HarmonyControls({ tool }: { tool: Instrument }) {
         ) : (
           <Choices<HarmonySettings['variation']>
             label="Palette variation"
+            compact="Palette"
             value={variation}
             options={variations.map((label, value) => ({
               label,

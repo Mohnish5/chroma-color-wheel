@@ -1,24 +1,36 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 export function Tooltips() {
   const [anchor, setAnchor] = useState<HTMLElement>()
   useEffect(() => {
     const find = (target: EventTarget | null) =>
       target instanceof Element ? target.closest<HTMLElement>('[data-tooltip]:not(:disabled)') ?? undefined : undefined
-    const focus = (event: FocusEvent) => setAnchor(find(event.target))
-    const pointer = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') return
-      setAnchor(find(event.target) ?? find(document.activeElement))
+    let touchTarget: HTMLElement | undefined
+    const focus = (event: FocusEvent) => {
+      const button = find(event.target)
+      setAnchor(button === touchTarget ? undefined : button)
+      touchTarget = undefined
     }
     const hide = () => setAnchor(undefined)
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') hide() }
+    const pointer = (event: PointerEvent) => {
+      touchTarget = event.pointerType === 'mouse' ? undefined : find(event.target)
+      if (event.pointerType !== 'mouse') return hide()
+      setAnchor(find(event.target) ?? find(document.querySelector(':focus-visible')))
+    }
+    const escape = (event: KeyboardEvent) => {
+      touchTarget = undefined
+      if (event.key === 'Escape') hide()
+    }
     document.addEventListener('focusin', focus)
+    document.addEventListener('focusout', hide)
     document.addEventListener('pointerover', pointer)
     document.addEventListener('keydown', escape)
     window.addEventListener('scroll', hide, true)
     window.addEventListener('resize', hide)
     return () => {
       document.removeEventListener('focusin', focus)
+      document.removeEventListener('focusout', hide)
       document.removeEventListener('pointerover', pointer)
       document.removeEventListener('keydown', escape)
       window.removeEventListener('scroll', hide, true)
@@ -30,11 +42,13 @@ export function Tooltips() {
   const width = Math.min(innerWidth - 16, 224)
   const x = Math.min(innerWidth - width - 8, Math.max(8, rect.left + rect.width / 2 - width / 2))
   const above = rect.bottom + 64 > innerHeight
-  return (
+  const tooltip = (
     <div className="icon-tooltip" aria-hidden="true" style={{
       width, left: x, ...(above ? { bottom: innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
     }}>
       <span>{anchor.dataset.tooltip}</span>
     </div>
   )
+  const popover = anchor.closest(':popover-open')
+  return popover ? createPortal(tooltip, popover) : tooltip
 }
