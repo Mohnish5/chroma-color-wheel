@@ -57,32 +57,45 @@ Keep radii 84–100 visible for pure hues. Five adjacent 30° mask sectors cente
 | Add white | +30° | 36–44 | Yellow-orange |
 | Add black | +60° | 26–34 | Orange |
 
-Print a full 12-cell track under each slot radius, one cell for each base combined with that track's addition. Extend ink to the midpoint between adjacent tracks so edge views stay covered. This gives 60 fixed samples. Turning changes exposure without repainting the sheet. At F − B = 30° the bases in order become 11, 0, 1, 2, 3. At 90° the white slot sees red. Verify blue over yellow gives green, white over red raises lightness and black over orange lowers it.
+Print a full 12-cell track under each slot radius, one cell for each base combined with that track's addition. Let the ink extend beyond the aperture to cover oblique views. The model and ratio define the 60 cells. Turning changes exposure by moving the layers. At F − B = 30° the bases in order become 11, 0, 1, 2, 3. At 90° the white slot sees red. Artistic RYB at equal parts gives green for blue over yellow, a lighter red for white over red and a darker orange for black over orange.
 
 During free rotation a slot may straddle two samples. Render both clipped fragments. Use the centerline for live readouts and the actual hit angle for selecting either fragment. A selected fragment retains its identity until hidden, then clear it. Never interpolate neighboring printed cells in physical mode.
 
-Use the lower mask arc from 105° to 255° at radii 59–75 for ten neutral chips labeled 1–10. For index i from 0 to 9 use equal sRGB channels round(255 i / 9). Phase 2 identifies these samples. Later phases add copying and comparison beside a hue. These are code steps, with no claim of uniform perceived brightness.
+Use the lower mask arc from 105° to 255° at radii 59–75 for ten neutral chips labeled 1–10. For index i from 0 to 9 use equal sRGB channels round(255 i / 9). The chips have individual sample IDs. These steps are uniform in encoded sRGB. The inspector finds the closest step by OKLCH lightness. A separate grayscale conversion preserves relative luminance by encoding linear RGB channels all equal to that luminance.
 
-Default to a fixed equal-parts artist approximation. In Phase 3 define a reviewed symmetric RYB pair table with primary pairs reproducing the secondary anchors. Preserve identical inputs. For digital ratios interpolate from base through midpoint to addition in a documented perceptual space with exact endpoints. White and black produce tints and shades. Offer gray and a custom sRGB addition in a separate comparison with labeled base, addition, proportion and result. Preserve all five traditional tracks when changing digital controls.
+### Phase 3 mixing models
+
+- **Artistic RYB** defaults to 50% added color. The anchors above are Chroma's representative sRGB colors for the traditional 12-step RYB ordering. For two anchors, choose the midpoint of their shorter arc in RYB index space. A midpoint between anchors uses OKLab interpolation. Opposite anchors use a muted neutral brown midpoint (#766C58). Interpolate from base through midpoint to addition in OKLab. This gives the three traditional secondary anchors for equal primary pairs. Custom colors without an anchor use a direct OKLab interpolation.
+- **Additive RGB light** decodes sRGB to linear RGB and sums the two light contributions. At fraction t the gains are min(1, 2(1 − t)) and min(1, 2t). Both lights reach full intensity at 50%. Clamp the channel sums to 1 before encoding to sRGB. This reproduces yellow, cyan and magenta from full-intensity digital RGB primaries. The wheel's RYB inks retain their representative values in this mode.
+- **Approximate pigment** models the geometric mean of linear RGB channels weighted by the ratio. Add 0.01 to each channel before the mean and subtract it afterward to keep the computation finite near black. It is an artistic optical-density approximation using three channels. Physical paint depends on spectral reflectance, pigment concentration, opacity and material properties.
+
+All three models return exact inputs at 0%, 100% and identical-color mixes. In Artistic RYB, white and black use direct OKLab interpolation for tints and shades. The tone generator interpolates toward a selectable achromatic sRGB gray in OKLab. Any ratio can be sampled for a progression. `parseColor` and `mix` support arbitrary opaque custom additions for future controls. The five physical tracks keep their labeled additions in every model.
+
+The 3D front print keeps one vertex-color buffer attached to the carrier. Material depth and the original apertures govern what is visible. Changing settings updates all 60 cells together. Rotation only moves the existing geometry. The flat plates and semantic selection use the same table. A selected window fragment is identified by its slot and base sector.
 
 ## Reverse print and mask
 
 Repeat the permanent pure rim. Under it print four bands across all twelve sectors. Use pure at 70–80, tint at 58–68, tone at 46–56 and shade at 34–44. Start variations with equal parts hue and white, middle gray (#808080) or black respectively. Keep hue identity and variation kind in each sample. Leave two units of mask between radial openings.
 
-Key arrow points at offset zero. For each enabled step d expose four ±11° slots at offset 30d. Derive the key k from the zero aperture and read wrap(k + d, 12). Draw the corresponding rays and polygon in the inner 32 units around the cap, with distinct line patterns and a legend in reference mode. Rotate all openings and marks with H. Changing relationships can swap a procedural mask insert while preserving H.
+The key arrow points at offset zero. For each enabled step d, expose four ±11° slots at offset 30d. Derive the key k from the arrow using the nearest sector to H + B. Read wrap(k + d, 12) at the aperture center. Between snap points, two sides of a window can expose different patches. The palette follows the centerline and tapping either fragment samples the actual underlying sector. Selecting a key sets H to 30k − B. The rear model and all control settings persist when the wheel flips.
 
 | Shape | Ordered offsets from key |
 | --- | --- |
 | Complementary | 0, 6 |
 | Split complementary | 0, 5, 7 |
-| Analogous | 0, 1, 11 |
+| Analogous | 0, 1, 11 by default. Three to five hues with 1- or 2-sector neighbor spacing |
 | Triadic | 0, 4, 8 |
-| Tetradic rectangle | 0, 2, 6, 8 |
+| Tetradic rectangle | 0, d, 6, 6+d with d from 1 to 5 and default 2 |
 | Square | 0, 3, 6, 9 |
 | Monochromatic | 0 with its variations |
-| Custom | Key first, then unique user steps modulo 12 |
+| Double split complementary | 1, 5, 7, 11. Both neighbors of the key and both neighbors of its complement |
+| Custom | Key first, then unique user offsets in 30° increments |
 
-Isolate one shape by default. Traditional reference shows the union of openings and all standard diagrams, retaining one active relationship for copying. Palette order follows the table for the chosen band. Monochromatic uses the four bands. Validate yellow/violet, blue/orange and red/green pairs, plus yellow/red/blue and orange/violet/green triads. Moving the key by one step advances every member together.
+Focused mode isolates the active diagram and its openings. Traditional reference shows the union of openings and the standard diagrams, with the active relationship emphasized and used for copying. The key's four windows remain visible even in double split complementary so the arrow always has a reference. The complementary indicator is a diameter, analogous uses an arc, and monochromatic uses a radial line. Other diagrams connect their member points in circular order. Mask geometry and printed diagrams share the same generated offsets, and both turn with H. Rotating the mask keeps the mesh and artwork in place on that layer.
+
+Digital RGB uses 12 equally spaced HSL angles, starting at red with saturation 100% and lightness 50%. Both models use discrete sectors and the same 30° mechanics. RYB offsets address traditional color indices. RGB offsets address HSL hue angles on the digital ring. Palette order starts at the key whenever the key belongs to the relationship, then follows clockwise order. Custom offsets follow the order entered. Monochromatic shows all four bands. At extreme strengths different hues can produce identical digital colors, such as all hues reaching white at 100% tint. The palette keeps the hue labels and positions so that these outcomes remain clear.
+
+The physical reference starts with 50% variation strength and middle sRGB gray for tones. Strength changes the tint, tone and shade tracks together. Selecting a palette band changes which track the palette shows while all four tracks remain available on the wheel. Copying uses one semantic color per line in the selected format. HSL is calculated from the same 8-bit sRGB value shown in the swatch.
 
 ## Input contract
 
@@ -96,9 +109,9 @@ Isolate one shape by default. Traditional reference shows the union of openings 
 
 ## Data and rendering parity
 
-The pure TypeScript engine owns versioned anchors, recipes, relationship indices and conversions. Continuous artistic RYB interpolates between successive anchors including 11→0, with a separate coordinate from digital RGB mode. RGB mode can use evenly spaced HSL hue positions with its own labels and relationships. Clearly label the active model. Neither artistic model predicts pigment chemistry, paint strength or substrate.
+The pure TypeScript engine owns versioned anchors, recipes, relationship indices and conversions. Artistic RYB mixing interpolates continuous ratios between anchors and their computed midpoints. The rear RYB wheel uses discrete sectors. Digital RGB harmony uses its own HSL positions. The controls label the active model.
 
-Use Culori for supported conversions between sRGB, HSL, HSV, OKLCH and CIELAB (D50). Keep precision internally. Map out-of-gamut results to sRGB consistently before display and export. Derive HEX and integer RGB from the same rounded bytes. Document achromatic hue as undefined. Label algebraic CMYK approximate, handle pure black explicitly and make no print-profile claims. Inspector and flat SVG use opaque sRGB without filters, lighting or tone mapping. Never sample the framebuffer for a code.
+Phase 3 stores opaque sRGB channels on 0–1 as floating-point values. Culori converts to HSL, HSV, OKLCH, D50 CIELAB and linear sRGB. At the sRGB boundary, clip each channel to the displayable range. Very saturated colors can shift hue under clipping. Reject invalid and translucent input. HSV and HSL leave achromatic hue undefined. Relative luminance uses the WCAG linear-sRGB coefficients. The wheel print, flat swatch, HEX and integer RGB all use the same nearest 8-bit encoding. Three.js decodes the print bytes to its linear working space and emits sRGB with tone mapping disabled for the print. CMYK would require a separate print workflow. The inspector always uses the engine value for copying.
 
 Generate both Three.js and SVG from shared contour descriptors, transforms, sample IDs and state. Offer explicit flat view and switch to SVG on unsupported WebGL, initialization failure or context loss. Preserve poses, relationship, active selection and copy behavior. Omit depth-only controls there. Test identical picks and values in both views at stops, boundaries and after flips.
 

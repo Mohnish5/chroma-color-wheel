@@ -15,6 +15,8 @@ import { wrap, type Layer } from '../interaction/angles'
 import { Instrument } from '../interaction/instrument'
 import { exposed } from '../interaction/pick'
 import { Viewport } from '../wheel/render/Viewport'
+import { MixingInspector } from './MixingInspector'
+import { HarmonyInspector, type HarmonyCopyFormat } from './HarmonyInspector'
 
 function Stepper({ tool, layer }: { tool: Instrument; layer: Layer }) {
   const title = layer === 'mask' ? 'Mask' : 'Rim'
@@ -42,6 +44,7 @@ function Stepper({ tool, layer }: { tool: Instrument; layer: Layer }) {
 
 export function Workspace() {
   const [tool] = useState(() => new Instrument())
+  const [format, setFormat] = useState<HarmonyCopyFormat>('HEX')
   const [, render] = useReducer((n) => n + 1, 0)
   useLayoutEffect(() => {
     tool.changed = render
@@ -50,7 +53,7 @@ export function Workspace() {
     }
   }, [tool])
   const { face } = tool.pose
-  const samples = exposed(tool.pose)
+  const samples = exposed(tool.pose, tool.frontColors, tool.rearPlate)
   const selected = tool.selected[face]
   const zoom = (by: number) =>
     tool.change(() => {
@@ -161,15 +164,22 @@ export function Workspace() {
           </div>
         </fieldset>
       </header>
-      <main>
-        <div className="stage">
-          <Viewport tool={tool} />
+      <main className="with-inspector">
+        <div className="wheel-workspace">
+          <div className="stage">
+            <Viewport tool={tool} />
+          </div>
+          <p>
+            {tool.inspect
+              ? 'Drag to tilt · Turn off Inspect to rotate discs'
+              : 'Drag the mask or rim to rotate · Tap a color to identify it'}
+          </p>
         </div>
-        <p>
-          {tool.inspect
-            ? 'Drag to tilt · Turn off Inspect to rotate discs'
-            : 'Drag the mask or rim to rotate · Tap a color to identify it'}
-        </p>
+        {face === 'front' ? (
+          <MixingInspector tool={tool} selected={selected} />
+        ) : (
+          <HarmonyInspector tool={tool} selected={selected} format={format} setFormat={setFormat} />
+        )}
       </main>
       <footer>
         <fieldset disabled={tool.flipping}>
@@ -180,7 +190,7 @@ export function Workspace() {
           <i style={{ backgroundColor: selected?.hex }} />
           <select
             aria-label="Exposed color"
-            value={selected?.id ?? ''}
+            value={samples.some((sample) => sample.id === selected?.id) ? selected?.id : ''}
             disabled={tool.flipping}
             onChange={(e) =>
               tool.change(() => {

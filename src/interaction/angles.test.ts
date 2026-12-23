@@ -47,7 +47,7 @@ describe('print visibility', () => {
   it('distinguishes both fragments of a straddled aperture', () => {
     const p = { ...initial, front: 15 }
     expect(hit(50, 14, p)?.sample?.hex).toBe('#399454')
-    expect(hit(50, 16, p)?.sample?.hex).toBe('#657242')
+    expect(hit(50, 16, p)?.sample?.mixing).toEqual({ row: 2, base: 1 })
     expect(exposed(p)).toHaveLength(37)
   })
   it('matches all hit identities and plate rows across stops on both faces', () => {

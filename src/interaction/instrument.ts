@@ -1,6 +1,10 @@
 import { baseAngle, correction, delta, rad, relative, turn, type Layer, type Pose } from './angles'
 import { exposed, pick, type Sample } from './pick'
 import type { Face } from '../color/fixtures'
+import { rearKey, type HarmonySettings } from '../color/harmony'
+import { defaultRear, rearPlate } from '../wheel/geometry/layout'
+import { SECTOR_WIDTH } from '../color/ryb'
+import { defaultTracks, frontTracks, referenceMix, type Mixing } from '../color/mixing'
 
 const limit = (value: number, max = 35) => Math.min(max, Math.max(-max, value))
 export const fit = 0.91
@@ -25,7 +29,7 @@ export function project(e: Pointer, rect: DOMRect, view: View, flat: boolean) {
 
 function target(e: Pointer, rect: DOMRect, tool: Instrument) {
   const at = project(e, rect, tool.view, tool.flat)
-  return pick(tool.pose, at(0.72), at(0.36), at(0.42))
+  return pick(tool.pose, at(0.72), at(0.36), at(0.42), tool.frontColors, tool.rearPlate)
 }
 
 function gesture(
@@ -95,13 +99,37 @@ export class Instrument {
   flat = false
   unavailable = false
   selected: Partial<Record<Face, Sample>> = {}
+  mixing = referenceMix
+  frontColors = defaultTracks
+  rearPlate = defaultRear
+  setHarmony(settings: HarmonySettings) {
+    this.change(
+      () => {
+        this.rearPlate = rearPlate(settings)
+      },
+      undefined,
+      settings.diagram !== this.rearPlate.settings.diagram,
+    )
+  }
+  setRearKey(index: number) {
+    this.change(() => {
+      this.pose.rear = index * SECTOR_WIDTH - this.pose.base
+    })
+  }
+  rearKey = () => rearKey(this.pose.base, this.pose.rear)
+  setMixing(settings: Mixing) {
+    this.change(() => {
+      this.mixing = settings
+      this.frontColors = frontTracks(settings)
+    })
+  }
   private active?: ReturnType<typeof gesture>
   private frame = 0
   private animation?: Animation
   private finishSnap?: () => void
   private listeners = new Set<() => void>()
   changed = () => {}
-  subscribe(fn: () => void) {
+  subscribe = (fn: () => void) => {
     this.listeners.add(fn)
     return () => {
       this.listeners.delete(fn)
@@ -110,11 +138,16 @@ export class Instrument {
   draw() {
     this.listeners.forEach((fn) => fn())
   }
-  commit() {
+  commit(keepRearSelection = false) {
     for (const face of ['front', 'rear'] as const) {
       const selected = this.selected[face]
-      if (selected && !exposed({ ...this.pose, face }).some((s) => s.id === selected.id))
-        delete this.selected[face]
+      if (selected) {
+        const visible = exposed({ ...this.pose, face }, this.frontColors, this.rearPlate).find(
+          (sample) => sample.id === selected.id,
+        )
+        if (visible || face === 'front' || (!keepRearSelection && this.pose.face === 'rear'))
+          this.selected[face] = visible
+      }
     }
     this.draw()
     this.changed()
@@ -134,7 +167,7 @@ export class Instrument {
     const finish = () => {
       this.stop()
       apply(1)
-      this.commit()
+      this.commit(flip)
     }
     if (!animate || reduced.matches || (flip && this.flat)) return finish()
     // Use the browser timing function as the clock for the object transform.
@@ -174,13 +207,13 @@ export class Instrument {
       this.flipAngle = t === 1 ? end : start + (end - start) * t
     })
   }
-  change(fn: () => void, alignLayer?: Layer) {
+  change(fn: () => void, alignLayer?: Layer, keepRearSelection = false) {
     if (this.active || this.flipping) return
     this.finishSnap?.()
     this.stop()
     fn()
     if (this.snap && alignLayer) return this.align(alignLayer, false)
-    this.commit()
+    this.commit(keepRearSelection)
   }
   step(layer: Layer, by: number) {
     this.change(() => turn(this.pose, layer, by), layer)
@@ -197,7 +230,7 @@ export class Instrument {
     this.unavailable = failed
     this.inspect = false
     this.flipAngle = this.pose.face === 'front' ? 0 : 180
-    this.commit()
+    this.commit(true)
   }
   down(e: Pointer, rect: DOMRect) {
     if (this.active || this.flipping) return false

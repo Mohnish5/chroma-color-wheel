@@ -1,5 +1,19 @@
-import { additions, hues, inks, names, tracks, values, type Face } from '../../color/fixtures'
-import { contour, flags, gray, overlays, point, slots, type Slot } from '../geometry/layout'
+import { additions, hues, inks, names, values, type Face } from '../../color/fixtures'
+import {
+  contour,
+  flags,
+  frontCells,
+  gray,
+  defaultRear,
+  rearSlots,
+  type RearPlate,
+  point,
+  slots,
+  type Slot,
+} from '../geometry/layout'
+
+import { hueFamilies } from '../../color/harmony'
+import { luminance, fromHex } from '../../color/color'
 
 const paper = '#f7f5ef'
 const black = '#21211f'
@@ -20,28 +34,42 @@ const block = (s: Slot, color: string) => `<path d="${outline(s)}" fill="${color
 const ring = (r: number, color = '#aaa89f', width = 0.24) =>
   `<circle r="${r}" stroke="${color}" fill="none" stroke-width="${width}"/>`
 
-function carrier(face: Face) {
+function carrier(face: Face, front: string[][] | undefined, rear: RearPlate) {
+  const families = face === 'rear' ? hueFamilies(rear.settings.model) : undefined
   return (
     each(12, (i) => {
-      const color = [0, 1, 2, 11].includes(i) ? black : '#fff'
+      const ink = families ? rear.colors[0]![i]! : hues[i]!
+      const color = families
+        ? luminance(fromHex(ink)) > 0.179
+          ? '#000'
+          : '#fff'
+        : [0, 1, 2, 11].includes(i)
+          ? black
+          : '#fff'
       const wedge = { angle: 0, inner: 82, outer: 101, half: 15.05, row: 0 }
       const bottom = i > 3 && i < 9
       return group(
         i * 30,
-        block(wedge, hues[i]!) +
-          slots[face]
-            .filter((s) => face === 'front' || s.angle === 0)
+        block(wedge, ink) +
+          (face === 'rear' ? rearSlots([0]) : [])
             .map((s) =>
               block(
                 { ...wedge, inner: s.inner - 1.1, outer: s.outer + 1.1 },
-                tracks[face][s.row]![i]!,
+                rear.colors[s.row]![i]!,
               ),
             )
             .join('') +
           group(-15, path('M0 -84V-100', '#242422', 0.22)) +
           group(
             bottom ? 180 : 0,
-            label((bottom ? 93 : -93) + 1.3, names[i]!.toUpperCase(), 3.85, 700, color, 0.08),
+            label(
+              (bottom ? 93 : -93) + 1.3,
+              (families?.[i]?.name ?? names[i]!).toUpperCase(),
+              3.85,
+              700,
+              color,
+              0.08,
+            ),
           ) +
           each(15, (j) =>
             group(
@@ -52,7 +80,8 @@ function carrier(face: Face) {
       )
     }) +
     each(6, (i) => ring(84 + i * 0.22, '#191815', 0.14 - i * 0.02)) +
-    ring(99.7, '#282820', 0.22)
+    ring(99.7, '#282820', 0.22) +
+    (front ? frontCells.map((cell) => block(cell, front[cell.row]![cell.index]!)).join('') : '')
   )
 }
 
@@ -97,15 +126,31 @@ function mixing() {
   )
 }
 
-function harmony() {
-  const diagrams = Object.values(overlays)
-    .map((steps, i) => {
+function harmony(rear: RearPlate) {
+  const diagrams = rear.diagrams
+    .map(({ kind, active, offsets }) => {
+      const steps = [...offsets].sort((a, b) => a - b)
       const points = steps.map((step) => point(30, step * 30).join(','))
-      return path(
-        'M' + points.join('L') + 'Z',
-        i === 1 ? black : '#615f57',
-        i === 1 ? 0.82 : 0.38,
-        ['', '', '1 1', '3 1', '.4 .8'][i],
+      let line = 'M' + points.join('L') + (points.length > 2 ? 'Z' : '')
+      if (kind === 'analogous') {
+        const start = steps.filter((step) => step > 6)[0] ?? 0
+        const end = steps.filter((step) => step < 6).at(-1) ?? 0
+        const sweep = (end + 12 - start) % 12
+        line =
+          'M' +
+          point(30, start * 30) +
+          'A30 30 0 ' +
+          Number(sweep > 6) +
+          ' 1 ' +
+          point(30, end * 30)
+      }
+      if (steps.length === 1) line = 'M0 -8V-30'
+      const terminals = active
+        ? steps.map((step) => group(step * 30, '<circle cy="-30" r="1.6"/>')).join('')
+        : ''
+      return (
+        path(line, active ? black : '#85837a', active ? 0.95 : 0.35, active ? '' : '2 1.3') +
+        terminals
       )
     })
     .join('')
@@ -114,41 +159,29 @@ function harmony() {
     ring(6.5) +
     diagrams +
     each(12, (i) => group(i * 30, '<circle cy="-30" r=".94"/>' + path('M0 -31v-2'))) +
-    '<path d="M0 -83.8L-2 -80.5H2Z"/>' +
-    group(
-      -30,
-      label(-70, 'KEY', 4, 700, black, 0.5) + path('M5 -71H15l-2 -1.5M15 -71l-2 1.5', black, 0.45),
-    ) +
-    group(
-      30,
-      ['PURE', 'TINT', 'TONE', 'SHADE'].map((t, i) => label(-74 + i * 12, t, 3.55)).join(''),
-    ) +
-    group(-30, label(-48, 'RYB', 4.2, 700, black, 0.5)) +
-    group(-30, label(-42, '12', 3.4)) +
-    group(
-      -60,
-      label(-61, 'HARMONY', 3.7, 700, black, 0.24) + path('M-10 -58H10') + label(-53, 'TRIAD', 3.2),
-    ) +
-    group(-30, path('M-7 -53H7')) +
+    '<path d="M0 -83.9L-2.2 -80.5H2.2Z"/>' +
+    '<g transform="translate(-9 0)">' +
+    label(-80.5, 'KEY', 2.8, 700, black, 0.26) +
+    '</g>' +
     each(12, (i) => group(i * 30 + 15, path('M0 -34V-82', '#afada5', 0.2)))
   )
 }
 
-function mask(face: Face) {
-  const holes = slots[face].map(outline).join('')
+function mask(face: Face, rear: RearPlate) {
+  const holes = (face === 'rear' ? rear.slots : slots.front).map(outline).join('')
   return (
     `<path fill="${paper}" fill-rule="evenodd" d="M-84 0a84 84 0 1 0 168 0a84 84 0 1 0 -168 0${holes}"/>` +
-    (face === 'front' ? mixing() : harmony()) +
+    (face === 'front' ? mixing() : harmony(rear)) +
     path(holes, '#403e36', 0.5) +
     ring(83.8, black, 0.35)
   )
 }
 
 // Both the flat renderer and 3D color maps use the same print plates.
-export function plate(face: Face, layer: 'base' | 'mask') {
+export function plate(face: Face, layer: 'base' | 'mask', front?: string[][], rear = defaultRear) {
   const size = matchMedia('(pointer:coarse)').matches ? 1536 : 2048
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"
     viewBox="-100 -100 200 200" text-anchor="middle" font-family="Arial, sans-serif" fill="${black}">
-    ${layer === 'base' ? carrier(face) : mask(face)}</svg>`
+    ${layer === 'base' ? carrier(face, face === 'front' ? front : undefined, rear) : mask(face, rear)}</svg>`
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
 }

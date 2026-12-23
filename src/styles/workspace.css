@@ -174,10 +174,173 @@ p {
   min-width: 5.4rem;
   text-align: end;
 }
-main {
+main,
+.wheel-workspace {
   display: grid;
   grid-template-rows: 1fr auto;
   min-height: 0;
+}
+main.with-inspector {
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  grid-template-rows: minmax(0, 1fr);
+}
+.mix-inspector {
+  background: var(--surface);
+  border-inline-start: 1px solid var(--rule);
+  padding: 1.25rem;
+  overflow: auto;
+}
+.mix-inspector h2 {
+  font-size: 1rem;
+  margin: 0 0 1rem;
+}
+.mix-inspector fieldset {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.mix-inspector p {
+  text-align: start;
+  padding: 0;
+}
+.mix-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  gap: 0.5rem;
+}
+.mix-field span {
+  display: flex;
+  justify-content: space-between;
+}
+.mix-field select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding-inline: 0.5rem;
+  background: var(--canvas);
+  border: 1px solid var(--secondary);
+}
+.mix-field input {
+  width: 100%;
+  height: 1.75rem;
+  cursor: pointer;
+}
+.mix-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+.mix-swatch dt {
+  color: var(--secondary);
+  margin-bottom: 0.375rem;
+}
+.mix-swatch dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mix-swatch span {
+  display: block;
+  height: 2rem;
+  margin-bottom: 0.375rem;
+  border: 1px solid var(--secondary);
+  box-shadow: inset 0 0 0 1px var(--canvas);
+}
+.mix-code {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.375rem;
+  border-top: 1px solid var(--rule);
+}
+.mix-code span {
+  color: var(--secondary);
+}
+.mix-code code {
+  overflow-wrap: anywhere;
+}
+.mix-status {
+  min-height: 1.5em;
+}
+.harmony-inspector .harmony-settings,
+.harmony-copy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.harmony-wide {
+  grid-column: 1 / -1;
+}
+.harmony-settings p {
+  color: var(--secondary);
+}
+.harmony-copy {
+  align-items: end;
+}
+.harmony-copy-all {
+  background: var(--ink);
+  color: var(--canvas);
+}
+.harmony-palette {
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+}
+.harmony-palette li {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  border-top: 1px solid var(--rule);
+}
+.harmony-chip {
+  display: block;
+  height: 1.75rem;
+  border: 1px solid var(--secondary);
+  box-shadow: inset 0 0 0 1px var(--canvas);
+}
+.harmony-selection h3 {
+  font-size: var(--label);
+  margin: 0.75rem 0 0.5rem;
+}
+.harmony-inspector textarea {
+  max-width: 100%;
+  width: 100%;
+  min-height: 5rem;
+}
+.custom-offsets > div {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.custom-offsets label {
+  flex: 1;
+}
+.custom-offsets button {
+  border: 1px solid var(--rule);
+}
+@media (max-width: 820px) {
+  #root:has(.with-inspector) {
+    height: auto;
+    min-height: 100dvh;
+    grid-template-rows: auto 1fr auto;
+  }
+  main.with-inspector {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .with-inspector .stage {
+    height: clamp(16rem, 100vw, 36rem);
+  }
+  .mix-inspector {
+    border-inline-start: 0;
+    border-top: 1px solid var(--rule);
+    padding: 0.75rem var(--gutter);
+  }
+  .mix-field select {
+    font-size: 1rem;
+  }
 }
 p {
   text-align: center;

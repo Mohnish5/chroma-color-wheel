@@ -29,7 +29,10 @@ class Recovery extends Component<Props & { children: ReactNode }> {
 function Flat({ tool }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const face = tool.pose.face
-  const plates = useMemo(() => [plate(face, 'base'), plate(face, 'mask')], [face])
+  const front = face === 'front' ? tool.frontColors : undefined
+  const rear = face === 'rear' ? tool.rearPlate : undefined
+  const basePlate = useMemo(() => plate(face, 'base', front, rear), [face, front, rear])
+  const maskPlate = useMemo(() => plate(face, 'mask', undefined, rear), [face, rear])
   useLayoutEffect(() => {
     const update = () => {
       const { rim, mask } = tool.angles
@@ -42,7 +45,7 @@ function Flat({ tool }: Props) {
   }, [tool, face])
   return (
     <div ref={ref} className="flat" style={{ transform: 'scale(' + fit + ')' }}>
-      {plates.map((src, i) => (
+      {[basePlate, maskPlate].map((src, i) => (
         <img key={i} src={src} alt="" draggable={false} />
       ))}
     </div>
@@ -78,7 +81,7 @@ export function Viewport({ tool }: Props) {
       ) : (
         <Recovery tool={tool}>
           <Suspense fallback={<Flat tool={tool} />}>
-            <Physical tool={tool} />
+            <Physical tool={tool} rear={tool.rearPlate} />
           </Suspense>
         </Recovery>
       )}

@@ -1,14 +1,13 @@
 import type { Face } from '../../color/fixtures'
 import { delta, rad } from '../../interaction/angles'
+import {
+  defaultHarmony,
+  harmonyDiagrams,
+  rearSwatches,
+  type HarmonySettings,
+} from '../../color/harmony'
 
 export type Slot = { angle: number; inner: number; outer: number; half: number; row: number }
-export const overlays = {
-  complement: [0, 6],
-  triad: [0, 4, 8],
-  split: [0, 5, 7],
-  rectangle: [0, 2, 6, 8],
-  square: [0, 3, 6, 9],
-}
 export function rearSlots(steps: number[]) {
   return steps.flatMap((step) =>
     [70, 58, 46, 34].map((inner, row) => ({
@@ -20,6 +19,18 @@ export function rearSlots(steps: number[]) {
     })),
   )
 }
+export function rearPlate(settings: HarmonySettings) {
+  const diagrams = harmonyDiagrams(settings)
+  const steps = [...new Set([0, ...diagrams.flatMap((diagram) => diagram.offsets)])]
+  return {
+    settings,
+    diagrams,
+    slots: rearSlots(steps),
+    colors: rearSwatches(settings.model, settings.strength),
+  }
+}
+export const defaultRear = rearPlate(defaultHarmony)
+export type RearPlate = ReturnType<typeof rearPlate>
 export const slots: Record<Face, Slot[]> = {
   front: [66, 56, 46, 36, 26].map((inner, row) => ({
     angle: (row - 2) * 30,
@@ -28,7 +39,7 @@ export const slots: Record<Face, Slot[]> = {
     half: 11,
     row,
   })),
-  rear: rearSlots([...new Set(Object.values(overlays).flat())]),
+  rear: defaultRear.slots,
 }
 export const gray = Array.from({ length: 10 }, (_, row) => ({
   angle: 247.5 - row * 15,
@@ -60,3 +71,14 @@ export function contour(s: Slot) {
     )
   return [...arc(s.outer), ...arc(s.inner).reverse()]
 }
+
+export const frontCells = slots.front.flatMap((slot) =>
+  Array.from({ length: 12 }, (_, index) => ({
+    row: slot.row,
+    index,
+    angle: index * 30,
+    half: 15,
+    inner: slot.inner - 1.1,
+    outer: slot.outer + 1.1,
+  })),
+)

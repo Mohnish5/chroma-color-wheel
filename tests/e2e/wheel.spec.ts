@@ -16,7 +16,8 @@ async function setup(page: Page, flat = false) {
     await expect(page.locator('canvas')).toBeVisible()
     await page.waitForTimeout(1000)
   }
-  const box = (await page.locator('.viewport').boundingBox())!
+  const bounds = async () => (await page.locator('.viewport').boundingBox())!
+  let box = await bounds()
   function at(angle: number, r = 40): [number, number] {
     const a = (angle * Math.PI) / 180,
       radius = (r * box.width * 0.91) / 200
@@ -26,6 +27,7 @@ async function setup(page: Page, flat = false) {
     ]
   }
   async function drag(angles: number[], r = 40) {
+    box = await bounds()
     await page.mouse.move(...at(angles[0]!, r))
     await page.mouse.down()
     for (const a of angles.slice(1)) await page.mouse.move(...at(a, r))
@@ -36,8 +38,9 @@ async function setup(page: Page, flat = false) {
   const flip = async () => {
     await button('Flip wheel').click()
     await expect(button('Mask clockwise')).toBeEnabled()
+    box = await bounds()
   }
-  return { at, drag, angles, flip, button, select: page.locator('select') }
+  return { at, drag, angles, flip, button, select: page.getByLabel('Exposed color') }
 }
 
 test('physical stack, drag across north, independent faces, rim, reset and selection', async ({
@@ -228,4 +231,241 @@ test('tilted pen drag, multiple turns, pointer capture and cancellation', async 
   })
   await pen('mouseReleased', 310)
   await expect(angles).toHaveText(['30°', '0°'])
+})
+
+test('five rendered mixing windows match their selected results and preserve settings', async ({
+  page,
+}) => {
+  const { at, angles, button, drag, flip, select } = await setup(page)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const ratio = page.getByRole('slider', { name: 'Added color' })
+  const model = page.getByLabel('Mixing model')
+  const result = page.locator('.mix-code code').first()
+  const offsets = [-60, -30, 0, 30, 60]
+  const radii = [70, 60, 50, 40, 30]
+
+  async function verifyWindows(mask: number, baseIndices: number[]) {
+    const image = (await page.screenshot()).toString('base64')
+    for (const [i, offset] of offsets.entries()) {
+      const [x, y] = at(mask + offset, radii[i])
+      await page.mouse.click(x, y)
+      await expect(select).toHaveValue(['front', offset, i, baseIndices[i]].join('/'))
+      const expected = (await result.textContent())!
+        .slice(1)
+        .match(/../g)!
+        .map((byte) => parseInt(byte, 16))
+      const actual = await page.evaluate(
+        async ({ image, x, y }) => {
+          const source = new Image()
+          source.src = 'data:image/png;base64,' + image
+          await source.decode()
+          const canvas = document.createElement('canvas')
+          canvas.width = canvas.height = 1
+          const context = canvas.getContext('2d')!
+          context.drawImage(source, Math.floor(x), Math.floor(y), 1, 1, 0, 0, 1, 1)
+          return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+        },
+        { image, x, y },
+      )
+      expect(
+        actual.every((channel, j) => Math.abs(channel - expected[j]!) <= 3),
+        'window ' + i + ' rendered ' + actual + ' with semantic value ' + expected,
+      ).toBeTruthy()
+    }
+  }
+
+  await verifyWindows(0, [10, 11, 0, 1, 2])
+  await page.mouse.click(...at(0, 50))
+  await expect(result).toHaveText('#399454')
+  await button('Copy result HEX').click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('#399454')
+  await button('Copy result RGB').click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('rgb(57, 148, 84)')
+
+  await drag([225, 235, 265], 48)
+  await expect(angles.first()).toHaveText('30°')
+  await verifyWindows(30, [11, 0, 1, 2, 3])
+  await ratio.press('Home')
+  await expect(result).toHaveText('#ef4927')
+  await verifyWindows(30, [11, 0, 1, 2, 3])
+  await ratio.press('End')
+  await expect(result).toHaveText('#000000')
+  await page.mouse.click(...at(60, 40))
+  await expect(result).toHaveText('#ffffff')
+  await ratio.press('Home')
+  for (let i = 0; i < 25; i++) await ratio.press('ArrowRight')
+  await model.selectOption('additive')
+  await verifyWindows(30, [11, 0, 1, 2, 3])
+  await model.selectOption('pigment')
+  await verifyWindows(30, [11, 0, 1, 2, 3])
+  const pigment = await result.textContent()
+  await button('Show flat wheel').click()
+  await expect(page.locator('.flat img').first()).toBeVisible()
+  await page
+    .locator('.flat img')
+    .first()
+    .evaluate((image) => (image as HTMLImageElement).decode())
+  await verifyWindows(30, [11, 0, 1, 2, 3])
+  await flip()
+  await flip()
+  await expect(model).toHaveValue('pigment')
+  await expect(ratio).toHaveValue('25')
+  await expect(result).toHaveText(pigment!)
+})
+
+test('front inspector and copy feedback fit a phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 670 })
+  const { at, button } = await setup(page)
+  await page.mouse.click(...at(0, 50))
+  await expect(page.locator('.mix-code code').first()).toHaveText('#399454')
+  await button('Copy result HEX').scrollIntoViewIfNeeded()
+  await expect(button('Copy result RGB')).toBeInViewport()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test('rear harmony aligns the key, variations and clipboard across views', async ({ page }) => {
+  const { at, drag, button, flip, select, angles } = await setup(page)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByLabel('Mixing model').selectOption('pigment')
+  await page.getByRole('slider', { name: 'Added color' }).press('End')
+  await flip()
+  const relationship = page.getByLabel('Relationship', { exact: true })
+  const key = page.getByLabel('Key color', { exact: true })
+  const palette = page.locator('.harmony-palette li code')
+  await relationship.selectOption('complementary')
+  await expect(palette).toHaveText(['#ffd329', '#753f9a'])
+  const saved = process.env.CHROMA_SCREENSHOTS
+  async function shot(name: string) {
+    if (!saved) return
+    await page.waitForTimeout(250)
+    await page.locator('.mix-inspector').evaluate((el) => (el.scrollTop = 0))
+    await page.screenshot({ path: saved + '/phase4-' + name + '.png' })
+  }
+  await shot('complementary')
+  // A previously open 120° window is covered in focused complementary mode.
+  await page.mouse.click(...at(120, 75))
+  await expect(select).toHaveValue('')
+  for (const [row, radius] of [75, 63, 51, 39].entries()) {
+    await page.mouse.click(...at(0, radius))
+    await expect(select).toHaveValue('rear/0/' + row + '/0')
+    const codes = page.locator('.harmony-selection code')
+    const expected = (await codes.first().textContent())!
+      .slice(1)
+      .match(/../g)!
+      .map((byte) => parseInt(byte, 16))
+    const [x, y] = at(0, radius)
+    await page.waitForTimeout(100)
+    const image = (
+      await page.screenshot({ clip: { x: Math.floor(x), y: Math.floor(y), width: 1, height: 1 } })
+    ).toString('base64')
+    const rendered = await page.evaluate(async (image) => {
+      const img = new Image()
+      img.src = 'data:image/png;base64,' + image
+      await img.decode()
+      const c = document.createElement('canvas')
+      c.width = c.height = 1
+      const ctx = c.getContext('2d')!
+      ctx.drawImage(img, 0, 0)
+      return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3)
+    }, image)
+    expect(rendered.every((channel, i) => Math.abs(channel - expected[i]!) <= 3)).toBe(true)
+    for (const [index, format] of ['HEX', 'RGB', 'HSL'].entries()) {
+      await button('Copy selected ' + format).click()
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        await codes.nth(index).textContent(),
+      )
+    }
+  }
+  // Read the new palette before the pointer is released.
+  await page.mouse.move(...at(30, 25))
+  await page.mouse.down()
+  await page.mouse.move(...at(66, 25), { steps: 10 })
+  await expect(key).toHaveValue('1')
+  await expect(palette).toHaveText(['#ffa126', '#514da9'])
+  await page.mouse.up()
+  await expect(angles.first()).toHaveText('30°')
+  await drag([320, 305, 288, 270], 24)
+  await expect(angles.first()).toHaveText('0°')
+  await key.selectOption('4')
+  await expect(angles.first()).toHaveText('120°')
+  await expect(palette).toHaveText(['#d82e3d', '#399454'])
+  await key.selectOption('0')
+  await relationship.selectOption('triadic')
+  await expect(palette).toHaveText(['#ffd329', '#d82e3d', '#2867b5'])
+  await shot('triadic')
+  await relationship.selectOption('tetradic')
+  await expect(palette).toHaveCount(4)
+  await shot('tetradic')
+  await page.getByLabel('Pair spacing').selectOption('3')
+  await expect(palette).toHaveText(['#ffd329', '#ef4927', '#753f9a', '#138d98'])
+  for (const [kind, count] of [
+    ['analogous', 3],
+    ['split', 3],
+    ['square', 4],
+    ['doubleSplit', 4],
+    ['monochromatic', 4],
+  ] as const) {
+    await relationship.selectOption(kind)
+    await expect(palette).toHaveCount(count)
+  }
+  await relationship.selectOption('analogous')
+  await page.getByLabel('Number of colors').selectOption('5')
+  await expect(palette).toHaveCount(5)
+  await relationship.selectOption('custom')
+  await button('Add offset').click()
+  await expect(palette).toHaveCount(4)
+  await page.getByLabel('Offset 3', { exact: true }).selectOption('6')
+  await button('Remove offset 3').click()
+  await expect(palette).toHaveCount(3)
+  await relationship.selectOption('complementary')
+  await page.getByLabel('Color model', { exact: true }).selectOption('rgb')
+  await expect(palette).toHaveText(['#ff0000', '#00ffff'])
+  await page.getByLabel('Palette variation').selectOption('3')
+  await page.getByRole('slider', { name: 'Variation strength' }).press('Home')
+  await expect(palette).toHaveText(['#ff0000', '#00ffff'])
+  await page.getByLabel('Copy format').selectOption('HSL')
+  await button('Copy palette').click()
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText())
+  expect(clipboard.split(/\r?\n/)).toEqual(['hsl(0 100% 50%)', 'hsl(180 100% 50%)'])
+  await button('Copy Cyan · Shade HSL').click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('hsl(180 100% 50%)')
+  await page.getByLabel('Diagram', { exact: true }).selectOption('reference')
+  await button('Show flat wheel').click()
+  await expect(page.locator('.flat img').first()).toBeVisible()
+  await page.mouse.click(...at(180, 39))
+  await expect(select).toHaveValue('rear-rgb/180/3/6')
+  await expect(page.locator('.harmony-selection code').first()).toHaveText('#00ffff')
+  await flip()
+  await expect(page.getByLabel('Mixing model')).toHaveValue('pigment')
+  await expect(page.getByRole('slider', { name: 'Added color' })).toHaveValue('100')
+  await page.mouse.click(...at(0, 50))
+  await expect(page.locator('.mix-code code').first()).toHaveText('#2867b5')
+  await flip()
+  await expect(page.getByLabel('Color model', { exact: true })).toHaveValue('rgb')
+  await expect(page.getByLabel('Diagram', { exact: true })).toHaveValue('reference')
+  await expect(page.getByLabel('Copy format')).toHaveValue('HSL')
+  await expect(select).toHaveValue('rear-rgb/180/3/6')
+})
+
+test('rear controls reflow on narrow mobile and tablet and support clipboard denial', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 })
+  const { flip, button } = await setup(page)
+  await flip()
+  await page.getByLabel('Key color', { exact: true }).selectOption('8')
+  await page.getByLabel('Relationship', { exact: true }).selectOption('complementary')
+  await expect(page.locator('.harmony-palette li code')).toHaveText(['#2867b5', '#f77820'])
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      value: () => Promise.reject(new Error('Denial test')),
+    }),
+  )
+  await button('Copy palette').click()
+  await expect(page.getByRole('textbox', { name: 'Color values to copy' })).toHaveValue(
+    '#2867b5\n#f77820',
+  )
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await page.setViewportSize({ width: 768, height: 1024 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(768)
 })

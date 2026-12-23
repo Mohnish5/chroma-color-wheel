@@ -1,10 +1,14 @@
 import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  BufferGeometry,
+  Color,
   ExtrudeGeometry,
+  Float32BufferAttribute,
   Group,
   Path,
   Shape,
+  ShapeUtils,
   SRGBColorSpace,
   Texture,
   TextureLoader,
@@ -13,17 +17,17 @@ import {
 import type { Face } from '../../color/fixtures'
 import { fit, type Instrument } from '../../interaction/instrument'
 import { rad, sign } from '../../interaction/angles'
-import { contour, slots } from '../geometry/layout'
+import { contour, frontCells, rearSlots, slots, type RearPlate } from '../geometry/layout'
 import { plate } from './print'
 
-function sheet(face: Face, mask: boolean) {
+function sheet(face: Face, mask: boolean, apertures: string) {
   const shape = new Shape()
   shape.absarc(0, 0, mask ? 83.96 : 99.96, 0, 2 * Math.PI, false)
   const bore = new Path()
   bore.absarc(0, 0, 3, 0, 2 * Math.PI, true)
   shape.holes.push(bore)
   if (mask)
-    for (const s of slots[face]) {
+    for (const s of face === 'rear' ? rearSlots(apertures.split(',').map(Number)) : slots.front) {
       const hole = new Path(contour(s).map(([x, y]) => new Vector2(x, -y)))
       hole.closePath()
       shape.holes.push(hole)
@@ -42,16 +46,82 @@ function sheet(face: Face, mask: boolean) {
 }
 
 type Props = { tool: Instrument }
-function Board({ face, mask, tool }: Props & { face: Face; mask: boolean }) {
+
+function MixingPrint({ tool }: Props) {
+  const invalidate = useThree((state) => state.invalidate)
+  const { geometry, counts } = useMemo(() => {
+    const positions: number[] = []
+    const counts = frontCells.map((cell) => {
+      const vertices = contour(cell).map(([x, y]) => new Vector2(x, -y))
+      const triangles = ShapeUtils.triangulateShape(vertices, [])
+      for (const triangle of triangles)
+        for (const i of triangle) {
+          const { x, y } = vertices[i]!
+          positions.push(x, y, 0)
+        }
+      return triangles.length * 3
+    })
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    geometry.setAttribute(
+      'color',
+      new Float32BufferAttribute(new Float32Array(positions.length), 3),
+    )
+    return { geometry, counts }
+  }, [])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  useLayoutEffect(() => {
+    let previous: typeof tool.frontColors | undefined
+    const update = () => {
+      if (previous === tool.frontColors) return
+      previous = tool.frontColors
+      const colors = geometry.getAttribute('color')
+      const ink = new Color()
+      let index = 0
+      frontCells.forEach((cell, i) => {
+        // CSS HEX enters as sRGB. Three converts to its linear working RGB here.
+        ink.setStyle(tool.frontColors[cell.row]![cell.index]!)
+        for (let n = 0; n < counts[i]!; n++) colors.setXYZ(index++, ink.r, ink.g, ink.b)
+      })
+      colors.needsUpdate = true
+      invalidate()
+    }
+    update()
+    return tool.subscribe(update)
+  }, [tool, geometry, counts, invalidate])
+  return (
+    <mesh geometry={geometry} position-z={0.361}>
+      <meshBasicMaterial vertexColors toneMapped={false} />
+    </mesh>
+  )
+}
+
+function Board({
+  face,
+  mask,
+  tool,
+  rear,
+}: Props & { face: Face; mask: boolean; rear?: RearPlate }) {
   const mesh = useRef<Group>(null)
-  const geo = useMemo(() => sheet(face, mask), [face, mask])
+  const apertures =
+    rear && mask
+      ? rear.slots
+          .filter((slot) => slot.row === 0)
+          .map((slot) => slot.angle / 30)
+          .join(',')
+      : ''
+  const geo = useMemo(() => sheet(face, mask, apertures), [face, mask, apertures])
   useEffect(() => () => geo.dispose(), [geo])
   const [texture, setTexture] = useState<Texture>()
   const invalidate = useThree((s) => s.invalidate)
+  const artwork = useMemo(
+    () => plate(face, mask ? 'mask' : 'base', undefined, rear),
+    [face, mask, rear],
+  )
   useEffect(() => {
     let live = true
     const map = new TextureLoader().load(
-      plate(face, mask ? 'mask' : 'base'),
+      artwork,
       (loaded) => {
         if (!live) return
         loaded.colorSpace = SRGBColorSpace
@@ -68,7 +138,7 @@ function Board({ face, mask, tool }: Props & { face: Face; mask: boolean }) {
       live = false
       map.dispose()
     }
-  }, [mask, face, invalidate, tool])
+  }, [artwork, invalidate, tool])
   useLayoutEffect(() => {
     const update = () => {
       mesh.current!.rotation.z = -rad * (mask ? tool.pose[face] : tool.pose.base * sign(face))
@@ -78,6 +148,7 @@ function Board({ face, mask, tool }: Props & { face: Face; mask: boolean }) {
   }, [face, mask, tool])
   return (
     <group ref={mesh}>
+      {face === 'front' && !mask && <MixingPrint tool={tool} />}
       <mesh geometry={geo} position-z={mask ? 0.45 : 0.03}>
         <meshBasicMaterial
           attach="material-0"
@@ -91,7 +162,7 @@ function Board({ face, mask, tool }: Props & { face: Face; mask: boolean }) {
   )
 }
 
-function Assembly({ tool }: Props) {
+function Assembly({ tool, rear }: Props & { rear: RearPlate }) {
   const root = useRef<Group>(null),
     pivot = useRef<Group>(null)
   const { size, invalidate, gl } = useThree()
@@ -126,8 +197,13 @@ function Assembly({ tool }: Props) {
           </mesh>
           {(['front', 'rear'] as const).map((face) => (
             <group key={face} rotation-y={face === 'front' ? 0 : Math.PI}>
-              <Board tool={tool} face={face} mask={false} />
-              <Board tool={tool} face={face} mask />
+              <Board
+                tool={tool}
+                face={face}
+                mask={false}
+                rear={face === 'rear' ? rear : undefined}
+              />
+              <Board tool={tool} face={face} mask rear={face === 'rear' ? rear : undefined} />
               <mesh position-z={0.76}>
                 <torusGeometry args={[4, 0.95, 16, 64]} />
                 <meshStandardMaterial color="#c6c3b9" metalness={0.54} roughness={0.37} />
@@ -144,7 +220,7 @@ function Assembly({ tool }: Props) {
   )
 }
 
-export default function Physical({ tool }: Props) {
+export default function Physical({ tool, rear }: Props & { rear: RearPlate }) {
   return (
     <Canvas
       orthographic
@@ -154,7 +230,7 @@ export default function Physical({ tool }: Props) {
       gl={{ antialias: true, alpha: true }}
       flat
     >
-      <Assembly tool={tool} />
+      <Assembly tool={tool} rear={rear} />
     </Canvas>
   )
 }

@@ -1,6 +1,6 @@
 # Working on Chroma
 
-Read PRODUCT.md, DESIGN.md, WHEEL_SPEC.md and ROADMAP.md first. Implement only the explicitly approved phase. Stop at its gate and report checks and limitations. Phase 2 uses registration fixtures. Phase 3 requires explicit approval.
+Read PRODUCT.md, DESIGN.md, WHEEL_SPEC.md and ROADMAP.md first. Implement only the explicitly approved phase. Stop at its gate and report checks and limitations. Phase 5 requires explicit approval.
 
 ## Boundaries
 

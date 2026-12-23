@@ -6,7 +6,7 @@ Seven controlled phases over roughly two days. Scope and verification determine 
 Git, Vite, React, strict TypeScript, CSS tokens, a static shell and five project documents. Complete when development serves the shell, production builds, type checking passes, skills remain intact and both faces are specified.
 
 ## 2. 3D wheel and physical interactions
-**Implemented. Awaiting approval for Phase 3.** Four thin extruded sheets share a rivet. The bonded base drives both hue rings. The two masks rotate independently and have true openings. The front has ten grayscale steps. The rear shows five overlapping reference diagrams with the triad emphasized. All mixture and variation samples are fixed registration prints in `src/color/fixtures.ts`.
+**Implemented.** Four thin extruded sheets share a rivet. The bonded base drives both hue rings. The two masks rotate independently and have true openings. The front has ten grayscale steps. The rear registration artwork was replaced by generated variations and diagrams in Phase 4.
 
 Drag a mask to turn it. Drag the exposed rim or a window to turn the carrier. Inspect routes dragging or arrow keys to tilt. Reset view restores framing without changing alignment. With a rotation button focused, use left/right arrows for 30° steps or Shift plus an arrow for 1° with Snap off. The color menu exposes the same samples as the wheel. Flat mode uses the same plates and interaction controller. WebGL loss switches to flat mode until reload.
 
@@ -18,10 +18,18 @@ Verification on Windows with Node 24 and headless Edge
 - Real iPhone, iPad, pen hardware and sustained 60 FPS remain unverified. The lazy 3D chunk triggers Vite's size advisory (~246 KB gzip). React Three Fiber emits a Three.Clock deprecation warning. No page or console errors in the passing journeys.
 
 ## 3. Front-side mixing engine
-Implement the pure color library, representative anchors, five tracks, value scale and separate digital comparisons. Complete when all 12 stops × 5 slots pass fixtures, including the three specified examples, ratio endpoints, gray and custom additions. Check both views and conversion round trips.
+**Implemented.** The front wheel uses calculated print tracks for Artistic RYB, Additive RGB light and Approximate pigment. The global ratio defaults to 50%. The mixing inspector identifies base and added colors, shows the result in sRGB and copies its HEX or RGB value. The engine exposes tint, tone, shade and arbitrary opaque color mixing. See [model and color-space conventions](WHEEL_SPEC.md#phase-3-mixing-models).
+
+- `npm test` passed 18 unit tests, including the five front apertures at each of the 12 stops, wraparound, endpoints, neutral values and conversions.
+- `npm run build` passed TypeScript checks and bundling. Vite reports its existing size advisory for the lazy 3D chunk.
+- Seven Playwright journeys passed in Edge, covering rendered 3D and flat colors, model and ratio changes, clipboard, flipping, fallback and a 320px inspector. Real mobile hardware remains unverified.
 
 ## 4. Rear-side harmony engine
-Build variation bands, key alignment, eight relationship options and isolated or full diagrams. Complete when every key passes sector tests, primary and secondary triads and complement pairs match the spec, and both views expose the same variations through rotation.
+**Implemented. Awaiting approval for Phase 5.** Nine relationships drive real rear apertures, a focused or reference diagram and a live palette. RYB and digital HSL-based RGB use separate color families with the same 30° mechanics. The rear inspector supports key selection, relationship spacing, custom offsets, variation strength, and palette or selected-color copying as HEX, RGB or HSL. See the [reverse print conventions](WHEEL_SPEC.md#reverse-print-and-mask).
+
+- `npm test` passed 25 unit tests. `npm run build` passed type checking and production output with the existing Vite size advisory.
+- Nine Playwright journeys passed in Edge with no page or console errors. Checks include live key changes during drag, 3D variation pixels against selected hex values, flat-mode picking, palette and individual copying, clipboard denial, phone and tablet reflow, and independent state through flips.
+- Captured complementary, triadic and tetradic screenshots and reviewed phone and tablet layouts. Real mobile hardware remains unverified.
 
 ## 5. Professional workspace and copying
 Integrate model and face controls, reset, orientation, flat and fullscreen views, themes, responsive inspector and live palette. Complete when all exposed samples can be inspected and copied individually, palettes follow motion in order, whole-set copy works, denial is recoverable and lighting never changes codes.
