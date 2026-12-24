@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('layout disclosures reclaim space and persist independently', async ({ page }) => {
+test('layout disclosures reclaim space and persist independently', async ({ page }, testInfo) => {
   page.setDefaultTimeout(7000)
   await page.setViewportSize({ width: 1300, height: 760 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -8,12 +8,36 @@ test('layout disclosures reclaim space and persist independently', async ({ page
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const stage = page.locator('.stage')
   const before = (await stage.boundingBox())!
+  await button('Mask clockwise').click()
+  const angle = await page.locator('.stepper output').first().textContent()
+  await button('Zoom in').click()
+  await page.locator('.swatch-pick').first().click()
+  const selected = await page.locator('.swatch-pick[aria-pressed="true"]').getAttribute('aria-label')
   await button('Collapse controls').click()
   await button('Collapse color inspector').click()
   await button('Collapse mixing tray').click()
   const after = (await stage.boundingBox())!
+  expect(after.width).toBe(1300)
   expect(after.width).toBeGreaterThan(before.width)
   expect(after.height).toBeGreaterThan(before.height)
+  expect(after.y + after.height).toBe(760)
+  await expect(page.locator('.zoom output')).toHaveText('110%')
+  await expect(button('Copy palette')).toBeHidden()
+  await button('Fit View').click()
+  await expect(page.locator('.zoom output')).toHaveText('100%')
+  await expect.poll(async () => {
+    const canvas = await stage.locator('canvas').boundingBox()
+    if (!canvas) return false
+    return Math.abs(canvas.x + canvas.width / 2 - (after.x + after.width / 2)) < 1 &&
+      Math.abs(canvas.y + canvas.height / 2 - (after.y + after.height / 2)) < 1
+  }).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('collapsed-desktop.png') })
+  await button('Expand controls').click()
+  await expect(page.locator('.stepper output').first()).toHaveText(angle!)
+  await button('Collapse controls').click()
+  await button('Expand mixing tray').click()
+  await expect(page.locator('.swatch-pick[aria-pressed="true"]')).toHaveAttribute('aria-label', selected!)
+  await button('Collapse mixing tray').click()
   await button('Harmony').click()
   await expect(button('Collapse harmony tray')).toBeVisible()
   await button('Collapse harmony tray').click()
@@ -21,6 +45,8 @@ test('layout disclosures reclaim space and persist independently', async ({ page
   await expect(button('Expand mixing tray')).toBeVisible()
   await button('Fullscreen').click()
   await expect(button('Expand mixing tray')).toBeHidden()
+  await expect(button('Expand controls')).toBeHidden()
+  await expect(button('Expand color inspector')).toBeHidden()
   await button('Exit fullscreen').click()
   await expect(button('Expand mixing tray')).toBeVisible()
   await page.reload()
@@ -51,6 +77,59 @@ test('layout disclosures reclaim space and persist independently', async ({ page
   await expect(page.getByLabel('Exposed color')).toBeVisible()
 })
 
+for (const width of [1024, 820, 390, 320]) {
+  test('compact edge handles at ' + width + 'px', async ({ browser }, testInfo) => {
+    const context = await browser.newContext({
+      viewport: { width, height: width === 820 ? 1180 : 768 },
+      hasTouch: true,
+      reducedMotion: 'reduce',
+    })
+    try {
+      const page = await context.newPage()
+      if (width === 820 || width === 320) {
+        await page.addInitScript(() => localStorage.setItem('chroma-theme', 'light'))
+      }
+      await page.goto('/')
+      const toolbar = page.locator('.toolbar')
+      expect((await toolbar.boundingBox())!.height).toBeLessThanOrEqual(54)
+      if (width === 320) {
+        for (const phone of [400, 430, 480, 320]) {
+          await page.setViewportSize({ width: phone, height: 768 })
+          expect((await toolbar.boundingBox())!.height).toBeLessThanOrEqual(54)
+        }
+      }
+      const before = (await page.locator('.stage').boundingBox())!
+      const button = (name: string) => page.getByRole('button', { name, exact: true })
+      await button('Collapse controls').tap()
+      await button('Collapse color inspector').tap()
+      await button('Collapse mixing tray').tap()
+      const stage = (await page.locator('.stage').boundingBox())!
+      expect(stage.height).toBeGreaterThan(before.height)
+      for (const name of ['Expand controls', 'Expand color inspector', 'Expand mixing tray']) {
+        const bounds = (await button(name).boundingBox())!
+        expect(bounds.width).toBeGreaterThanOrEqual(44)
+        expect(bounds.height).toBeGreaterThanOrEqual(44)
+        expect(bounds.x).toBeGreaterThanOrEqual(stage.x)
+        expect(bounds.y).toBeGreaterThanOrEqual(stage.y)
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(stage.x + stage.width + 1)
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(stage.y + stage.height + 1)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      await page.screenshot({ path: testInfo.outputPath('collapsed-' + width + '.png') })
+      await page.evaluate(() => { document.documentElement.dir = 'rtl' })
+      const leading = (await button('Expand controls').boundingBox())!
+      const trailing = (await button('Expand color inspector').boundingBox())!
+      expect(leading.x).toBeGreaterThan(trailing.x)
+      await button('Expand color inspector').focus()
+      await page.keyboard.press('Enter')
+      await expect(button('Collapse color inspector')).toBeFocused()
+      await expect(page.getByLabel('Exposed color')).toBeVisible()
+    } finally {
+      await context.close()
+    }
+  })
+}
+
 test('palette snapshots, edits, undo, redo and loading work on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -61,13 +140,22 @@ test('palette snapshots, edits, undo, redo and loading work on mobile', async ({
   await expect(dialog.locator('.library-colors li')).toHaveCount(5)
   expect(await dialog.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate((element) => element.clientWidth))
   await button('New palette').click()
+  await expect(button('Copy saved palette')).toBeHidden()
+  await button('New palette').press('Alt+Shift+h')
+  await expect(page.locator('.faces button').first()).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel('Palette name').fill('Studio')
   await button('Rename').click()
+  await page.getByLabel('New HEX color').fill('invalid')
+  await button('Add color').click()
+  await expect(page.getByLabel('New HEX color')).toBeFocused()
+  await expect(page.getByLabel('New HEX color')).toHaveAccessibleDescription(/Enter a HEX color/)
   for (const value of ['#123456', '#abcdef']) {
     await page.getByLabel('New HEX color').fill(value)
     await button('Add color').click()
   }
   await button('Lock #123456').click()
+  await button('Move #abcdef up').focus()
+  await expect(dialog.locator('.icon-tooltip')).toHaveText('Move up')
   await button('Move #abcdef up').click()
   await expect(dialog.locator('code')).toHaveText(['#abcdef', '#123456'])
   await button('Undo').click()

@@ -116,23 +116,21 @@ export function Palette({ tool, selected, select, format, setFormat, save }: {
       <div className="palette-actions">
         <header className="tray-header"><h2><button className="tray-toggle" aria-expanded={open} aria-controls="live-palette-ribbon"
           aria-label={(open ? 'Collapse ' : 'Expand ') + trayName}
-          onClick={() => setOpen(face, !open)}><ChevronDown />{title}</button></h2>
+          onClick={() => setOpen(face, !open)}><span className="edge-label"><ChevronDown />{title}
+            {!open && <span className="mini-palette" aria-hidden="true">
+              {entries.slice(0, 6).map(({ key, sample }) => <i key={key} style={{ backgroundColor: sample.hex }} />)}
+            </span>}
+          </span></button></h2>
           {open && <button className="icon-button" aria-label="Save current palette" data-tooltip="Save current palette"
             disabled={tool.flipping} onClick={() => save(title, entries.map(({ sample }) => ({ name: sample.name, hex: sample.hex })))}><Save /></button>}
         </header>
-        <div className="live-palette-actions">
-          <select hidden={!open} aria-label="Copy format" title="Preferred copy format" value={format} onChange={(event) => setFormat(event.target.value as CopyFormat)}>
+        {open && <div className="live-palette-actions">
+          <select aria-label="Copy format" title="Preferred copy format" value={format} onChange={(event) => setFormat(event.target.value as CopyFormat)}>
             {copyFormats.map((item) => <option key={item}>{item}</option>)}
           </select>
-          <CopyColor value={entries.map(({ sample }) => colorCode(sample.hex, format)).join('\n')} label="Copy palette" text={open ? 'Copy palette' : undefined} />
-        </div>
+          <CopyColor value={entries.map(({ sample }) => colorCode(sample.hex, format)).join('\n')} label="Copy palette" text="Copy palette" />
+        </div>}
       </div>
-      {!open && <div className="mini-palette" aria-label={title + ' colors'}>
-        {entries.map(({ key, sample }) => <button key={key} aria-label={'Inspect ' + sample.name + ' ' + sample.hex}
-          aria-pressed={selected?.id === sample.id} disabled={tool.flipping} onClick={() => select(sample)}>
-          <i style={{ backgroundColor: sample.hex }} />
-        </button>)}
-      </div>}
       <div ref={ribbon} className="ribbon" id="live-palette-ribbon" hidden={!open}>
         {edges.overflow && <button className="rail-arrow" aria-label="Previous swatches" data-tooltip="Previous swatches" disabled={edges.start} onClick={() => scroll(-1)}><ChevronLeft /></button>}
         <ul ref={rail} className="harmony-palette" aria-label="Palette swatches">

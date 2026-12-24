@@ -113,3 +113,51 @@ The Edge checks downloaded each palette format, parsed SVG as editable XML, and 
 
 ## 7. Design refinement, performance and testing
 Refine typography, materials, alignment, motion and accessibility. Complete when Vitest and Playwright cover the core flows, production builds cleanly, idle rendering stops, resource use stays stable and desktop, iPhone and iPad checks cover drag, flip, copying, keyboard, reduced motion, zoom and WebGL loss. Record actual measurements and outstanding device gaps.
+
+### 7A. Compact workspace disclosures
+
+Collapsed docks now leave zero-width tracks and reopen from the upper edges of the wheel stage. The live tray and saved palette tray use the same bottom-leading position and reserve no row when collapsed. Mixing and Harmony keep independent preferences and show a compact name and color preview. On narrow screens, an open dock uses the available width when its counterpart is collapsed, and the stage fills the available height when both docks and the tray are collapsed.
+
+The side handles are 30px wide, the tray handle is at least 32px tall, and all three have touch targets of at least 44px. Fullscreen temporarily removes the handles. The wheel stays mounted through layout changes and retains selection, rotation and zoom. The zoom percentage doubles as Fit View, which restores 100% fit within the current stage while preserving tilt.
+
+**Verified.** The production build passed with the existing 3D bundle advisory. All 37 unit tests and 23 Edge browser tests passed. Six workspace tests then passed again with an explicit 3D canvas centering check after Fit View. Checked the desktop layout and touch layouts at 1024, 820, 390 and 320px, including both themes, mirrored edge placement, keyboard focus, reload persistence and fullscreen restoration. Physical touch devices and 200% browser zoom were not verified.
+
+### 7B. Dedicated color tools
+
+**Tools** opens a specimen directory at `/tools`. Image colors, contrast, color vision, distribution, design previews and theory each have a direct URL, with the existing wheel at `/`. Navigation keeps one wheel session in memory and unmounts its renderer while tools are open. Theme, workspace preferences and the chosen Tools palette source persist locally. The palette rail can use the studio example, current wheel, working palette or a saved set.
+
+Tool pages lead with photographs, typeset samples or annotated comparisons. Color values and controls follow the specimens. Image processing stays local. The service worker serves the application shell on every Tools route and precaches the example image.
+
+The bundled `public/studio-still-life.jpg` was generated for Chroma with the built-in ImageGen tool.
+
+> Photorealistic editorial still life for Chroma's photo color extraction practice. Landscape 3:2 close composition: a blue ultramarine glazed ceramic bowl, a single coral-orange persimmon, and a folded moss-green textile against a warm limestone paper sweep. Objects separated enough for distinct regions of color. Hard late-afternoon window light with softly defined shadows, museum design-store catalog photograph, tactile material and restrained styling. No text, lettering, logo, borders or watermark.
+
+**Verified.** The production build, all 38 unit tests and all 25 Edge browser tests passed. Browser coverage includes direct URLs, back and forward navigation, both wheel faces and their state after returning, saved-palette sharing and reload persistence, file and pixel sampling, clipboard, and offline direct loading of Image Colors with the bundled image. Reviewed light and dark layouts from 320 to 1440px, including RTL. Physical devices, 200% browser zoom and other browser engines were not verified. Vite reports the existing 3D bundle size advisory.
+
+### Production engineering pass
+
+The wheel uses one real WebGL context on demand. Tools routes skip context creation and release the renderer when leaving the wheel. Document visibility pauses drawing and settles an interrupted turn. The route and export bundles load on demand, while the service worker precaches the distribution for offline use. The image tool ranks colors once per decoded image, aborts a superseded example fetch and keeps pixel sampling tied to the original bitmap. A route-load failure offers reload, and WebGL failure preserves the flat workspace.
+
+#### Measurements
+
+Measured the production build on Windows in headless Edge at 1440 × 900 with a software WebGL renderer. Frame counts use WebGL clears after the view settled. Renderer task duration uses the DevTools process metric. Neither measures hardware GPU utilization.
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Settled wheel frames over 3 seconds | 0 | 0 |
+| Renderer task time across the 3-second sample | 2.09 ms | 1.39 ms |
+| WebGL contexts created when opening Image Colors directly | 1 probe | 0 |
+| Desktop print uploads | Four 2048px textures | Four 1536px textures |
+| Estimated RGBA8 mipmapped footprint of those prints | 85.3 MiB | 48.0 MiB |
+| JS heap after garbage collection, entering Tools and after four round trips | 7.80 to 8.53 MB | 7.24 to 8.03 MB |
+| Shared entry JS, minified and gzip | 337.73 / 109.64 kB | 323.52 / 104.85 kB |
+| Deferred 3D JS, minified and gzip | 932.43 / 246.34 kB | 933.11 / 246.55 kB |
+
+The four route trips created and released four contexts, with zero frame clears during the final two-second Tools interval. Heap measurements cover one short sequence. In a Node 24 CPU check with the demo image reduced to 192 × 128 pixels, recomputing the histogram and palette for 33 slider values took 217.18 ms. Slicing the cached ranked palette took 0.19 ms for the same values and produced identical colors. This comparison excludes the one-time extraction and browser input and paint time.
+
+#### Verification
+
+- Node 24.14.1. `npm test` passed 39 tests. `npm run build` passed TypeScript and bundling. `npm audit` reported zero vulnerabilities in the lockfile at review time.
+- All 27 Edge Playwright tests passed. Coverage includes both faces, independent rotation, all mixing models, harmony and variations, rendered and flat colors, keyboard focus and tooltips, touch and pen emulation, reduced motion, clipboard denial, panels, palettes, invalid imports, every export, routes, state restoration and offline reopening. The suite checks layout from 320 to 1440px. The visibility regression simulates a hidden document and checks stopped frames and a redraw on return.
+- Firefox 162.0.1 at 390 × 844 and Windows Playwright WebKit 27.2 using the iPhone 15 and iPad Pro 11 profiles passed targeted checks for WebGL, touch activation, keyboard rotation, image sampling and copy confirmation, direct contrast navigation and offline Tools loading. A separate Edge preview of the `/chroma/` build passed direct navigation, service worker control and offline image loading. Deployment instructions are in [README.md](README.md).
+- Physical iPhone, iPad, macOS Safari, OS-level PWA installation, actual GPU utilization, extended memory soak, screen readers and 200% browser zoom remain unverified in this pass. The Vite size advisory remains for the deferred 3D bundle. See the color model limits in [WHEEL_SPEC.md](WHEEL_SPEC.md).

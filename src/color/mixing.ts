@@ -1,4 +1,4 @@
-import { interpolate } from 'culori'
+import { interpolate } from 'culori/fn'
 import { canonical, clamp, fromHex, hex, linear, rgb, type Color } from './color'
 import { ryb } from './ryb'
 

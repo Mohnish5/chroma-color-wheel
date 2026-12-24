@@ -1,7 +1,7 @@
 # Chroma
 
 ## Platform and stack
-A local-first browser instrument for desktop, iPad and iPhone. React, strict TypeScript, Vite and CSS tokens form the shell. Add Three.js with React Three Fiber for physical rendering, SVG for flat mode, Culori for conversions and Zustand for shared state as those needs arise. No account, backend, database or paid service.
+A local-first browser instrument designed for desktop, iPad and iPhone. React, strict TypeScript, Vite and CSS tokens form the shell. Three.js and React Three Fiber render the physical plates. Flat mode uses the same artwork in SVG. Culori handles color conversions. The instrument retains pose and selection in memory. Saved palettes and preferences use browser storage. Chroma runs on a static host without an account or backend.
 
 ## Users and purpose
 An illustrator can turn the disc to compare mixtures before choosing paint. A designer can find companions for a key hue and transfer exact digital values to a layout. Students and teachers can demonstrate why a traditional yellow complement is violet. Preserve those relationships even when translating colors to a screen.
@@ -17,7 +17,7 @@ Open directly into one workspace. At a desk, compare closely spaced swatches and
 - Give keyboard, touch, pen and mouse users equivalent outcomes. Support reduced motion and full color work without WebGL.
 
 ## Capabilities and constraints
-The front compares a base, an addition and a result alongside a value scale. The back exposes pure hues and variations in geometric relationships. A live strip follows the current set. Copy a value, swatch or whole relationship. Later tools for collecting, testing, previewing and exporting colors share these selections without displacing the wheel.
+The front compares a base, an addition and a result alongside a value scale. The back exposes pure hues and variations in geometric relationships. A live strip follows the current set. Copy a value, swatch or whole relationship. Dedicated tools sample images, test contrast, simulate color vision differences, compare proportions and preview a composition. Save palettes locally, export swatches or wheel artwork, and back up the library as JSON. A cached build supports offline use in browsers with service workers.
 
 The supplied physical reference establishes the exposed rim, shared fastener, shaped openings and relationship diagram. Create original lettering, diagrams and materials. Exclude third-party branding, codes and printed instructions. The quiet graphite workspace leaves the color to the object.
 

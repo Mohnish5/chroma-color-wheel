@@ -1,6 +1,6 @@
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useThree, type GLProps, type RootState } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import type { WheelCapture } from './Viewport'
+import { WebGLUnavailable, type WheelCapture } from './Viewport'
 import {
   BufferGeometry,
   Color,
@@ -14,6 +14,7 @@ import {
   Texture,
   TextureLoader,
   Vector2,
+  WebGLRenderer,
 } from 'three'
 import type { Face } from '../../color/fixtures'
 import { fit, type Instrument } from '../../interaction/instrument'
@@ -47,6 +48,23 @@ function sheet(face: Face, mask: boolean, apertures: string) {
 }
 
 type Props = { tool: Instrument }
+const noRaycasting = () => ({ enabled: false, priority: 1 })
+const createRenderer: GLProps = (options) => {
+  // R3F passes the visible DOM canvas to this factory and owns its renderer.
+  if (!(options.canvas instanceof HTMLCanvasElement)) throw new WebGLUnavailable('A DOM canvas is required')
+  const context = options.canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' })
+  if (!context) throw new WebGLUnavailable('WebGL 2 is unavailable')
+  try {
+    return new WebGLRenderer({ ...options, context })
+  } catch (error) {
+    context.getExtension('WEBGL_lose_context')?.loseContext()
+    throw error
+  }
+}
+const cameraOptions: { position: [number, number, number]; near: number; far: number } = {
+  position: [0, 0, 1200], near: 1, far: 3000,
+}
+const frameLoop = (state: RootState) => state.setFrameloop
 
 function MixingPrint({ tool }: Props) {
   const invalidate = useThree((state) => state.invalidate)
@@ -168,7 +186,21 @@ type AssemblyProps = Props & { rear: RearPlate; capture?: RefObject<WheelCapture
 function Assembly({ tool, rear, capture }: AssemblyProps) {
   const root = useRef<Group>(null),
     pivot = useRef<Group>(null)
-  const { size, invalidate, gl, scene, camera } = useThree()
+  const size = useThree((state) => state.size)
+  const invalidate = useThree((state) => state.invalidate)
+  const gl = useThree((state) => state.gl)
+  const scene = useThree((state) => state.scene)
+  const camera = useThree((state) => state.camera)
+  const setFrameloop = useThree(frameLoop)
+  useLayoutEffect(() => {
+    const visibility = () => {
+      setFrameloop(document.hidden ? 'never' : 'demand')
+      if (!document.hidden) invalidate()
+    }
+    visibility()
+    document.addEventListener('visibilitychange', visibility)
+    return () => document.removeEventListener('visibilitychange', visibility)
+  }, [setFrameloop, invalidate])
   useLayoutEffect(() => {
     if (!capture) return
     capture.current = (resolution, background) => {
@@ -260,10 +292,11 @@ export default function Physical({ tool, rear, capture }: AssemblyProps) {
   return (
     <Canvas
       orthographic
-      camera={{ position: [0, 0, 1200], near: 1, far: 3000 }}
+      camera={cameraOptions}
       frameloop="demand"
-      dpr={[1.5, matchMedia('(pointer:coarse)').matches ? 1.5 : 2]}
-      gl={{ antialias: true, alpha: true }}
+      dpr={[1, matchMedia('(pointer:coarse)').matches ? 1.5 : 2]}
+      gl={createRenderer}
+      events={noRaycasting}
       flat
     >
       <Assembly tool={tool} rear={rear} capture={capture} />

@@ -129,9 +129,9 @@ export function ColorInspector({ tool, samples, selected, select, preferred }: {
   const harmony = selected?.harmony
   return (
     <div className="inspector-content">
-      <Disclosure section="sample" label="Sample selection">
+      <Disclosure section="sample" label="Exposed color">
       <label className="field">
-        <span>Exposed color</span>
+        <span className="visually-hidden">Exposed color</span>
         <select value={selected?.id ?? ''} disabled={tool.flipping}
           onChange={(event) => select(samples.find((sample) => sample.id === event.target.value))}>
           <option value="">Choose a color</option>

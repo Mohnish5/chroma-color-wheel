@@ -73,7 +73,7 @@ function OfflineStatus() {
       setStatus(registration.waiting
         ? 'An update is ready. Close all Chroma tabs and app windows, then reopen Chroma to use it.'
         : serviceWorker.controller
-          ? 'Offline assets are ready. Use your browser’s install option when available.'
+          ? 'Ready for offline use.'
           : 'Offline assets are being prepared. Keep this page open until they are ready.')
     }
     function refresh() {

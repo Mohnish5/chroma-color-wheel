@@ -45,8 +45,13 @@ function gesture(
     startY = e.clientY
   const sample = target(e, rect, tool)?.sample
   const threshold = e.pointerType === 'touch' ? 8 : 5
-  let dragging = false,
-    previous: number | undefined
+  const angleAt = (pointer: Pointer) => {
+    const pos = project(pointer, rect, view, tool.flat)(layer === 'rim' ? 0.36 : 0.72)
+    return pos.r < 8 ? undefined : pos.angle
+  }
+  // Threshold decides intent. Include the whole arc even for one coalesced move.
+  let dragging = false
+  let previous = angleAt(e)
   return {
     id: e.pointerId,
     move(event: Pointer) {
@@ -58,13 +63,9 @@ function gesture(
         tool.view.pitch = limit(view.pitch + (dy * 100) / rect.width)
         tool.view.yaw = limit(view.yaw + (dx * 100) / rect.width)
       } else {
-        const pos = project(event, rect, view, tool.flat)(layer === 'rim' ? 0.36 : 0.72)
-        if (pos.r < 8) {
-          previous = undefined
-          return
-        }
-        if (previous !== undefined) turn(tool.pose, layer, delta(previous, pos.angle))
-        previous = pos.angle
+        const angle = angleAt(event)
+        if (previous !== undefined && angle !== undefined) turn(tool.pose, layer, delta(previous, angle))
+        previous = angle
       }
       tool.draw()
     },
@@ -86,11 +87,6 @@ function gesture(
 // One mutable pose per workspace. Subscribers redraw the scene on movement.
 // React receives only committed changes.
 export class Instrument {
-  constructor() {
-    const gl = document.createElement('canvas').getContext('webgl2')
-    this.unavailable = this.flat = !gl
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-  }
   pose: Pose = { face: 'front', front: 0, rear: 0, base: 0 }
   view = { ...defaults }
   flipAngle = 0
@@ -161,6 +157,12 @@ export class Instrument {
     this.animation = undefined
     this.finishSnap = undefined
   }
+  suspend() {
+    this.cancel()
+    this.finishSnap?.()
+    this.stop()
+    this.flipAngle = this.pose.face === 'front' ? 0 : 180
+  }
   private tween(animate: boolean, flip: boolean, duration: number, apply: (t: number) => void) {
     this.stop()
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -174,7 +176,7 @@ export class Instrument {
     const effect = new KeyframeEffect(null, [], {
       duration,
       fill: 'both',
-      easing: flip ? 'cubic-bezier(.77,0,.175,1)' : 'cubic-bezier(.2,0,0,1)',
+      easing: flip ? 'cubic-bezier(.77,0,.175,1)' : 'cubic-bezier(.23,1,.32,1)',
     })
     this.animation = new Animation(effect, document.timeline)
     if (!flip) this.finishSnap = finish
@@ -191,8 +193,7 @@ export class Instrument {
   align(layer: Layer, animate: boolean) {
     const amount = correction(relative(this.pose)) * (layer === 'rim' ? -1 : 1)
     const initial = { ...this.pose }
-    // Short corrections settle sooner while a half-step keeps the 150 ms budget.
-    const duration = 150 * Math.max(0.5, Math.abs(amount) / 15)
+    const duration = 70 + 50 * Math.abs(amount) / 15
     this.tween(animate && Math.abs(amount) > 0.01, false, duration, (t) => {
       Object.assign(this.pose, initial)
       turn(this.pose, layer, amount * t)

@@ -1,4 +1,5 @@
-import { converter, parse, wcagLuminance, type Color as CuloriColor } from 'culori'
+import 'culori/css'
+import { converter, parse, wcagLuminance, type Color as CuloriColor } from 'culori/fn'
 
 export type Color = Readonly<{ mode: 'rgb'; r: number; g: number; b: number }>
 export const clamp = (value: number) => Math.min(1, Math.max(0, value))

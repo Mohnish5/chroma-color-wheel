@@ -49,6 +49,6 @@ export function Tooltips() {
       <span>{anchor.dataset.tooltip}</span>
     </div>
   )
-  const popover = anchor.closest(':popover-open')
-  return popover ? createPortal(tooltip, popover) : tooltip
+  const layer = anchor.closest(':popover-open, dialog[open]')
+  return layer ? createPortal(tooltip, layer) : tooltip
 }

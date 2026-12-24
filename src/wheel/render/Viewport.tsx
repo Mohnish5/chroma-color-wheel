@@ -15,6 +15,7 @@ import { plate } from './print'
 const Physical = lazy(() => import('./Physical'))
 type Props = { tool: Instrument }
 export type WheelCapture = (resolution: number, background?: string) => HTMLCanvasElement
+export class WebGLUnavailable extends Error {}
 class Recovery extends Component<Props & { children: ReactNode }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -61,14 +62,22 @@ export function Viewport({ tool, capture }: Props & { capture?: RefObject<WheelC
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') cancel()
     }
+    const visibility = () => {
+      if (!document.hidden) return
+      const flipping = tool.flipping
+      tool.suspend()
+      if (flipping) tool.commit(true)
+    }
     window.addEventListener('keydown', key)
     window.addEventListener('blur', cancel)
     window.addEventListener('resize', cancel)
+    document.addEventListener('visibilitychange', visibility)
     return () => {
       window.removeEventListener('keydown', key)
       window.removeEventListener('blur', cancel)
       window.removeEventListener('resize', cancel)
-      tool.stop()
+      document.removeEventListener('visibilitychange', visibility)
+      tool.suspend()
     }
   }, [tool])
   return (

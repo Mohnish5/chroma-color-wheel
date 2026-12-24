@@ -179,7 +179,7 @@ function mask(face: Face, rear: RearPlate) {
 
 // Both the flat renderer and 3D color maps use the same print plates.
 export function plate(face: Face, layer: 'base' | 'mask', front?: string[][], rear = defaultRear) {
-  const size = matchMedia('(pointer:coarse)').matches ? 1536 : 2048
+  const size = matchMedia('(pointer:coarse)').matches ? 1024 : 1536
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"
     viewBox="-100 -100 200 200" text-anchor="middle" font-family="Arial, sans-serif" fill="${black}">
     ${layer === 'base' ? carrier(face, face === 'front' ? front : undefined, rear) : mask(face, rear)}</svg>`

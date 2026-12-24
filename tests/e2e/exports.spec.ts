@@ -119,16 +119,26 @@ test('imports a named palette, confirms library restoration and reopens offline 
   const manifest = await (await page.request.get('/manifest.webmanifest')).json()
   expect(manifest.display).toBe('standalone')
   for (const icon of manifest.icons) {
-    const image = await (await page.request.get('/' + icon.src)).body()
-    expect(image.readUInt32BE(16)).toBe(Number(icon.sizes.split('x')[0]))
+    const response = await page.request.get('/' + icon.src)
+    expect(response.ok()).toBe(true)
+    if (icon.type === 'image/svg+xml') {
+      expect(await response.text()).toContain('viewBox="0 0 512 512"')
+    } else {
+      const image = await response.body()
+      const [width, height] = icon.sizes.split('x').map(Number)
+      expect(image.readUInt32BE(16)).toBe(width)
+      expect(image.readUInt32BE(20)).toBe(height)
+    }
   }
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByRole('button', { name: 'Harmony', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Working saved palette' }).getByText('#336699')).toBeVisible()
-  await page.getByRole('button', { name: 'Open color tools' }).click()
-  await expect(page.getByRole('dialog', { name: 'Color tools' }).getByText('Contrast checker', { exact: true })).toBeVisible()
-  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Tools', exact: true }).click()
+  await expect(page.getByRole('link', { name: 'Contrast checker', exact: true })).toBeVisible()
+  await page.goto('/tools/image')
+  await expect(page.getByRole('img', { name: 'Pixel sampling preview of Studio still life' })).toBeVisible()
+  await page.getByRole('link', { name: 'Wheel', exact: true }).click()
   await page.getByRole('button', { name: 'Open saved palettes' }).click()
   await page.getByRole('button', { name: 'Print studies', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Lock #336699', exact: true })).toHaveAttribute('aria-pressed', 'true')

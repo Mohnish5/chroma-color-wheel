@@ -37,7 +37,7 @@ function PaletteEditor({ palette, library, format, close }: {
       </form>
       <div className="library-actions">
         <button onClick={() => { library.setWorking(id); close() }}>Load into tray</button>
-        <CopyColor label="Copy saved palette" text="Copy palette" value={colors.map((color) => colorCode(color.hex, format)).join('\n')} />
+        {colors.length > 0 && <CopyColor label="Copy saved palette" text="Copy palette" value={colors.map((color) => colorCode(color.hex, format)).join('\n')} />}
         <details>
           <summary>Palette actions</summary>
           <div className="library-actions">
@@ -69,28 +69,32 @@ function PaletteEditor({ palette, library, format, close }: {
             onDragEnd={() => { dragged.current = null }}><GripVertical /></span>
           <i style={{ backgroundColor: color.hex }} />
           <code>{color.hex}</code>
-          <button className="icon-button" aria-label={'Lock ' + color.hex} aria-pressed={color.locked}
+          <button className="icon-button" aria-label={'Lock ' + color.hex} aria-pressed={color.locked} data-tooltip={color.locked ? 'Unlock color' : 'Lock color'}
             onClick={() => updateColors(colors.map((item) => item.id === color.id ? { ...item, locked: !item.locked } : item))}>
             {color.locked ? <Lock /> : <Unlock />}
           </button>
-          <button className="icon-button" aria-label={'Move ' + color.hex + ' up'} disabled={!index} onClick={() => move(index, index - 1)}><ArrowUp /></button>
-          <button className="icon-button" aria-label={'Move ' + color.hex + ' down'} disabled={index === colors.length - 1} onClick={() => move(index, index + 1)}><ArrowDown /></button>
-          <button className="icon-button" aria-label={'Remove ' + color.hex} onClick={() => updateColors(colors.filter((item) => item.id !== color.id))}><Trash2 /></button>
+          <button className="icon-button" data-tooltip="Move up" aria-label={'Move ' + color.hex + ' up'} disabled={!index} onClick={() => move(index, index - 1)}><ArrowUp /></button>
+          <button className="icon-button" data-tooltip="Move down" aria-label={'Move ' + color.hex + ' down'} disabled={index === colors.length - 1} onClick={() => move(index, index + 1)}><ArrowDown /></button>
+          <button className="icon-button" data-tooltip="Remove color" aria-label={'Remove ' + color.hex} onClick={() => updateColors(colors.filter((item) => item.id !== color.id))}><Trash2 /></button>
         </li>)}
       </ol>
       <form className="library-actions" onSubmit={(event) => {
         event.preventDefault()
         const form = event.currentTarget
         const color = paletteColor(String(new FormData(form).get('color')))
-        if (!color) { setError('Enter a HEX color such as #369 or #336699.'); return }
+        if (!color) {
+          setError('Enter a HEX color such as #369 or #336699.')
+          form.querySelector('input')?.focus()
+          return
+        }
         updateColors([...colors, color])
         setError('')
         form.reset()
       }}>
-        <label className="field">New HEX color <input name="color" placeholder="#336699" required aria-invalid={!!error} onChange={() => setError('')} /></label>
+        <label className="field">New HEX color <input name="color" placeholder="#336699" required aria-invalid={!!error} aria-describedby={error ? 'palette-error' : undefined} onChange={() => setError('')} /></label>
         <button>Add color</button>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && <p id="palette-error" role="alert">{error}</p>}
     </section>
   )
 }
@@ -107,7 +111,7 @@ export function PaletteLibrary({ dialog, library, format }: {
     <dialog ref={dialog} className="library" aria-labelledby="library-title">
       <header>
         <h2 id="library-title">Saved palettes</h2>
-        <button className="icon-button" aria-label="Close saved palettes" onClick={close}><X /></button>
+        <button className="icon-button" data-tooltip="Close saved palettes" aria-label="Close saved palettes" onClick={close}><X /></button>
       </header>
       <div className="library-actions">
         <label className="field">Search saved palettes <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
@@ -140,12 +144,12 @@ export function SavedPaletteTray({ palette, format, showLive, edit }: {
       <div className="palette-actions">
         <h2><button className="tray-toggle" aria-expanded={layout.saved} aria-controls="saved-tray-colors"
           aria-label={(layout.saved ? 'Collapse ' : 'Expand ') + 'saved palette tray'}
-          onClick={() => setOpen('saved', !layout.saved)}><ChevronDown />{palette.name}</button></h2>
-        <div><button onClick={showLive}>Show live</button><button onClick={edit}>Edit palette</button></div>
+          onClick={() => setOpen('saved', !layout.saved)}><span className="edge-label"><ChevronDown />{palette.name}</span></button></h2>
+        {layout.saved && <div><button onClick={showLive}>Show live</button><button onClick={edit}>Edit palette</button></div>}
       </div>
       <div className="saved-tray-colors" id="saved-tray-colors" hidden={!layout.saved}>
-        <CopyColor label="Copy working palette" text="Copy palette"
-          value={palette.colors.map((color) => colorCode(color.hex, format)).join('\n')} />
+        {palette.colors.length > 0 && <CopyColor label="Copy working palette" text="Copy palette"
+          value={palette.colors.map((color) => colorCode(color.hex, format)).join('\n')} />}
         <ul className="harmony-palette">
           {palette.colors.map((color) => <li key={color.id} className="saved-tray-color">
             <i style={{ backgroundColor: color.hex }} />
@@ -155,9 +159,6 @@ export function SavedPaletteTray({ palette, format, showLive, edit }: {
           {!palette.colors.length && <li className="note">Add colors in the palette editor.</li>}
         </ul>
       </div>
-      {!layout.saved && <div className="mini-palette saved-mini-palette">
-        {palette.colors.map((color) => <i key={color.id} title={color.hex} style={{ backgroundColor: color.hex }} />)}
-      </div>}
     </section>
   )
 }

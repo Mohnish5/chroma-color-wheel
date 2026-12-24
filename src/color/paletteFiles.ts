@@ -10,8 +10,11 @@ export type PaletteFormat = typeof paletteFormats[number]
 export const xml = (value: string) => value.replace(/[&<>"']/g, (char) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]!)
 const singleLine = (value: string) => value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()
-export const filename = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/gi, '-')
-  .replace(/^-+|-+$/g, '').toLowerCase().slice(0, 72) || 'chroma'
+export function filename(value: string) {
+  const stem = value.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-+|-+$/g, '').toLowerCase().slice(0, 72).replace(/-+$/, '') || 'chroma'
+  return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(stem) ? 'chroma-' + stem : stem
+}
 
 export function ase(palette: FilePalette): ArrayBuffer {
   const group = singleLine(palette.name)

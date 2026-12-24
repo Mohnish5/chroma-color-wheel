@@ -1,4 +1,4 @@
-import { converter, type Color as CuloriColor } from 'culori'
+import { converter, type Color as CuloriColor } from 'culori/fn'
 import { canonical, formats, fromHex, hex, rgb, rgbString } from './color'
 
 export const copyFormats = ['HEX', 'RGB', 'HSL', 'HSV', 'OKLCH', 'CIELAB', 'CMYK'] as const

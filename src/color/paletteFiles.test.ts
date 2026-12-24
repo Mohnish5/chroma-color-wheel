@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ase, backupDocument, paletteDocument, paletteSvg, paletteText, readPaletteDocument } from './paletteFiles'
+import { ase, backupDocument, filename, paletteDocument, paletteSvg, paletteText, readPaletteDocument } from './paletteFiles'
 
 const palette = { name: 'Studio & field', colors: [
   { name: 'Étain <mat>', hex: '#336699', locked: true },
@@ -7,6 +7,12 @@ const palette = { name: 'Studio & field', colors: [
 ] }
 
 describe('palette files', () => {
+  it('creates portable download names, including Windows device names', () => {
+    expect(filename('CON')).toBe('chroma-con')
+    expect(filename('Étain / mat')).toBe('etain-mat')
+    expect(filename('照明')).toBe('chroma')
+    expect(filename('a'.repeat(71) + ' b')).toBe('a'.repeat(71))
+  })
   it('encodes ASE group and color blocks with big endian UTF-16 and RGB floats', () => {
     const view = new DataView(ase(palette))
     expect(view.getUint32(0)).toBe(0x41534546)

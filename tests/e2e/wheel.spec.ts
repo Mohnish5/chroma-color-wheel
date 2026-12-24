@@ -103,21 +103,54 @@ test('no WebGL, precise unsnapped angle, cancellation and keyboard', async ({ pa
   const { angles, at, drag, button, flip } = await setup(page, true)
   await expect(page.locator('.flat')).toBeVisible()
   await page.getByLabel('Snap to 30°').uncheck()
+  await drag([250, 277], 50)
+  await expect(angles.first()).toHaveText('27°')
+  await drag([277, 260, 250], 50)
+  await expect(angles.first()).toHaveText('0°')
   await drag([250, 260, 277], 50)
-  await expect(angles.first()).toHaveText('17°')
+  await expect(angles.first()).toHaveText('27°')
   await page.mouse.move(...at(250))
   await page.mouse.down()
   await page.mouse.move(...at(300), { steps: 6 })
   await page.keyboard.press('Escape')
   await page.mouse.up()
-  await expect(angles.first()).toHaveText('17°')
+  await expect(angles.first()).toHaveText('27°')
   await button('Mask clockwise').press('Shift+ArrowLeft')
-  await expect(angles.first()).toHaveText('16°')
+  await expect(angles.first()).toHaveText('26°')
   await page.getByLabel('Snap to 30°').press('Space')
   await expect(angles.first()).toHaveText('30°')
   await flip()
   await button('Rim clockwise').press('Enter')
   await expect(angles).toHaveText(['0°', '30°'])
+})
+
+test('wheel renders on demand and pauses rendering while hidden', async ({ page }) => {
+  await page.addInitScript(() => {
+    let frames = 0
+    const original = WebGL2RenderingContext.prototype.clear
+    WebGL2RenderingContext.prototype.clear = function (mask: number) {
+      frames++
+      original.call(this, mask)
+    }
+    Object.defineProperty(window, 'chromaFrames', { get: () => frames })
+  })
+  const { button, angles } = await setup(page)
+  const frames = () => page.evaluate(() => Reflect.get(window, 'chromaFrames') as number)
+  const visibility = (hidden: boolean) => page.evaluate((value) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+  const idle = await frames()
+  expect(idle).toBeGreaterThan(0)
+  await page.waitForTimeout(200)
+  expect(await frames()).toBe(idle)
+  await visibility(true)
+  await button('Mask clockwise').press('Enter')
+  await expect(angles.first()).toHaveText('30°')
+  await page.waitForTimeout(200)
+  expect(await frames()).toBe(idle)
+  await visibility(false)
+  await expect.poll(frames).toBeGreaterThan(idle)
 })
 
 test('touch, reduced motion and responsive layouts', async ({ browser }) => {
@@ -173,7 +206,7 @@ test('interrupted flip, interrupted snap and keyboard flip', async ({ page }) =>
     }
   })
   const { angles, button, drag } = await setup(page)
-  await drag([220, 230, 250], 52)
+  await drag([220, 230, 242], 52)
   await button('Harmony').click()
   await page.waitForTimeout(750)
   await expect(button('Mask clockwise')).toBeDisabled()
@@ -388,7 +421,7 @@ test('rear harmony aligns the key, variations and clipboard across views', async
   await page.mouse.up()
   await expect(angles.first()).toHaveText('30°')
   await drag([320, 305, 288, 270], 24)
-  await expect(angles.first()).toHaveText('0°')
+  await expect(angles.first()).toHaveText('330°')
   await key.selectOption('4')
   await expect(angles.first()).toHaveText('120°')
   await expect(palette).toHaveText(['#d82e3d', '#399454'])

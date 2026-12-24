@@ -33,4 +33,12 @@ describe('secondary color tools', () => {
     expect(redistribute([100, 0, 0], 0, 45)).toEqual([45, 28, 27])
     expect(redistribute([60, 30, 10], 2, 100)).toEqual([0, 0, 100])
   })
+
+  it('includes a distinct image color instead of repeating nearby highlights', () => {
+    const pixels = new Uint8ClampedArray([
+      229, 201, 164, 255, 229, 201, 164, 255, 229, 201, 164, 255,
+      239, 209, 169, 255, 239, 209, 169, 255, 33, 57, 148, 255,
+    ])
+    expect(dominantColors(pixels, 2)).toEqual(['#e5c9a4', '#213994'])
+  })
 })

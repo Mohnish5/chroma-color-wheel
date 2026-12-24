@@ -5,13 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <script>try { if (localStorage.getItem("chroma-theme") === "light") document.documentElement.dataset.theme = "light" } catch {}</script>
     <title>Chroma — Color wheel</title>
-    <link rel="icon" href="/chroma.svg" />
+    <meta name="description" content="Turn a physical color wheel, build palettes and explore color relationships in your browser." />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%chroma.svg" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <link rel="apple-touch-icon" href="%BASE_URL%icon-192.png" />
     <meta name="theme-color" content="#202020" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Chroma needs JavaScript to run the color wheel and tools.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

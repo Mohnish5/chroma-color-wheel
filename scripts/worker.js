@@ -3,6 +3,11 @@ const prefix = 'chroma:' + scope + ':'
 const key = prefix + version
 const urls = files.map((file) => new URL(file, scope).href)
 const shell = new URL('index.html', scope).href
+const toolPaths = ['', 'image', 'contrast', 'vision', 'distribution', 'preview', 'theory']
+  .flatMap((tool) => {
+    const path = tool ? 'tools/' + tool : 'tools'
+    return [new URL(path, scope).href, new URL(path + '/', scope).href]
+  })
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(key).then((cache) =>
@@ -23,7 +28,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   url.search = ''
-  const target = request.mode === 'navigate' && (url.href === scope || url.href === shell)
+  const target = request.mode === 'navigate' && (url.href === scope || url.href === shell || toolPaths.includes(url.href))
     ? shell : urls.includes(url.href) ? url.href : undefined
   if (!target) return
   event.respondWith((async () => {

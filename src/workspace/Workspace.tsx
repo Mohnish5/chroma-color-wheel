@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
-import { ChevronDown, Download, LayoutTemplate, LibraryBig, Maximize, Minimize, Minus, Moon, Orbit, Plus, RotateCcw, RotateCw, SlidersHorizontal, Sun, X } from 'lucide-react'
+import { ChevronDown, Download, LayoutTemplate, LibraryBig, Maximize, Minimize, Minus, Moon, Orbit, Plus, RotateCcw, RotateCw, Sun, X } from 'lucide-react'
 import { wrap, type Layer } from '../interaction/angles'
 import { Instrument } from '../interaction/instrument'
 import { exposed, type Sample } from '../interaction/pick'
@@ -18,6 +18,8 @@ import { fromHex } from '../color/color'
 import { hueFamilies, relationships } from '../color/harmony'
 import { models } from '../color/mixing'
 import { nearestColor } from '../color/toolColors'
+import { currentToolsRoute, navigate, subscribeRoute } from './tools/routes'
+import { ToolLink } from './tools/ToolLink'
 
 const ColorTools = lazy(() => import('./tools/ColorTools'))
 const ExportPanel = lazy(() => import('./exports/ExportPanel'))
@@ -86,13 +88,16 @@ export function Workspace() {
   const preferences = useLayoutPreferences()
   const { layout, setOpen } = preferences
   const { controls: controlsOpen, color: colorOpen } = layout
+  const visibleTab = !controlsOpen ? 'color' : !colorOpen ? 'controls' : tab
   const library = usePaletteLibrary()
   const libraryDialog = useRef<HTMLDialogElement>(null)
-  const toolsDialog = useRef<HTMLDialogElement>(null)
   const exportDialog = useRef<HTMLDialogElement>(null)
   const captureWheel = useRef<WheelCapture>(null)
   const [exportOpen, setExportOpen] = useState(false)
-  const [toolsVisited, setToolsVisited] = useState(false)
+  const toolsRoute = useSyncExternalStore(subscribeRoute, currentToolsRoute)
+  const toolsLink = useRef<HTMLAnchorElement>(null)
+  const returning = useRef(false)
+  const [toolPalette, setToolPalette] = useState(() => storedPreference('chroma-tools-palette') ?? 'example')
   const [focused, setFocused] = useState(false)
   const [, render] = useReducer((n) => n + 1, 0)
   const app = useRef<HTMLDivElement>(null)
@@ -105,11 +110,19 @@ export function Workspace() {
   const restoreFocus = useRef(false)
   const viewInMenu = useSyncExternalStore(subscribeView, () => compactView.matches)
   const panelsInTabs = useSyncExternalStore(subscribePanels, () => compactPanels.matches)
+  const usePanelTabs = panelsInTabs && controlsOpen && colorOpen
 
   useLayoutEffect(() => {
     tool.changed = render
     return () => { tool.changed = () => {} }
   }, [tool])
+  useLayoutEffect(() => {
+    if (toolsRoute) returning.current = true
+    else if (returning.current) {
+      returning.current = false
+      toolsLink.current?.focus({ preventScroll: true })
+    }
+  }, [toolsRoute])
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
     storePreference('chroma-theme', theme)
@@ -117,6 +130,7 @@ export function Workspace() {
   const snap = tool.snap
   useEffect(() => { storePreference('chroma-snap', String(snap)) }, [snap])
   useEffect(() => { storePreference('chroma-copy-format', format) }, [format])
+  useEffect(() => { storePreference('chroma-tools-palette', toolPalette) }, [toolPalette])
   useLayoutEffect(() => {
     if (focused) exitButton.current?.focus()
     else if (restoreFocus.current) {
@@ -190,7 +204,7 @@ export function Workspace() {
   }
   const shortcuts = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.repeat || event.defaultPrevented) return
-    if (toolsDialog.current?.open || exportDialog.current?.open) return
+    if (toolsRoute || exportDialog.current?.open || libraryDialog.current?.open) return
     if (event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable]')) return
     switch (event.code) {
       case 'KeyM': if (tool.pose.face !== 'front') tool.flip(false); break
@@ -207,6 +221,26 @@ export function Workspace() {
     document.addEventListener('keydown', handle)
     return () => document.removeEventListener('keydown', handle)
   }, [])
+  if (toolsRoute) return (
+    <Suspense fallback={<main className="tools-loading" role="status">Loading color tools…</main>}>
+      <ColorTools route={toolsRoute} theme={theme} toggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        live={paletteEntries(tool).map(({ sample }) => sample.hex)} working={library.working} palettes={library.palettes}
+        source={toolPalette} setSource={setToolPalette} format={format}
+        addColors={(id, values) => {
+          const colors = values.flatMap((hex) => paletteColor(hex) ?? [])
+          if (id) library.update(id, (palette) => ({ ...palette, colors: [...palette.colors, ...colors] }))
+          else library.create('Image colors', colors)
+        }}
+        setKey={(value) => {
+          const match = nearestColor(fromHex(value), hueFamilies(tool.rearPlate.settings.model))
+          if (!match) return
+          if (tool.pose.face === 'front') tool.flip(false)
+          tool.setRearKey(match.index)
+          navigate('/')
+        }}
+      />
+    </Suspense>
+  )
   const viewActions = (
     <>
       {!tool.flat && <button className="tilt" aria-pressed={tool.inspect}
@@ -223,7 +257,10 @@ export function Workspace() {
       )}
       <div className="zoom">
         <button className="icon-button" data-tooltip="Zoom out" aria-label="Zoom out" disabled={tool.view.zoom <= 0.7} onClick={() => zoom(-0.1)}><Minus /></button>
-        <output aria-label="Wheel zoom">{Math.round(tool.view.zoom * 100)}%</output>
+        <button className="fit-view" aria-label="Fit View" data-tooltip="Fit View"
+          onClick={() => runViewCommand(() => tool.change(() => { tool.view.zoom = 1 }))}>
+          <output aria-label="Wheel zoom">{Math.round(tool.view.zoom * 100)}%</output>
+        </button>
         <button className="icon-button" data-tooltip="Zoom in" aria-label="Zoom in" disabled={tool.view.zoom >= 1.5} onClick={() => zoom(0.1)}><Plus /></button>
       </div>
       <button className="icon-button" data-tooltip="Reset view · Alt+Shift+R" aria-label="Reset view" aria-keyshortcuts="Alt+Shift+R"
@@ -237,7 +274,7 @@ export function Workspace() {
         if (viewInMenu) viewButton.current?.focus()
         setExportOpen(true)
         exportDialog.current?.showModal()
-      }}><Download />{viewInMenu && 'Export and backup'}</button>}
+      }}><Download />{viewInMenu ? 'Export and backup' : <span className="toolbar-label">Export</span>}</button>}
       {!focused && <button ref={fullscreenButton} className="icon-button" data-tooltip="Fullscreen" aria-label="Fullscreen" onClick={enterFocus}>
         <Maximize />{viewInMenu && 'Fullscreen'}
       </button>}
@@ -250,13 +287,16 @@ export function Workspace() {
   )
 
   const controlsPanel = (
-    <aside id="controls-panel" className="dock controls" role={panelsInTabs ? 'tabpanel' : undefined}
-      aria-labelledby={panelsInTabs ? 'controls-tab' : undefined} aria-label={panelsInTabs ? undefined : 'Face controls'}>
+    <aside id="controls-panel" className="dock controls" role={usePanelTabs ? 'tabpanel' : undefined}
+      aria-labelledby={usePanelTabs ? 'controls-tab' : undefined} aria-label={usePanelTabs ? undefined : 'Face controls'}>
       <div className="dock-heading">
         <h2>{face === 'front' ? 'Mixing' : 'Harmony'}</h2>
         <button className="icon-button collapse" aria-controls="controls-content" aria-expanded={controlsOpen}
           aria-label={controlsOpen ? 'Collapse controls' : 'Expand controls'}
-          data-tooltip={controlsOpen ? 'Collapse controls' : 'Expand controls'} onClick={() => setOpen('controls', !controlsOpen)}><ChevronDown /></button>
+          data-tooltip={controlsOpen ? 'Collapse controls' : undefined} onClick={() => {
+            if (!controlsOpen) setTab('controls')
+            setOpen('controls', !controlsOpen)
+          }}><span className="edge-label"><ChevronDown />{!controlsOpen && 'Controls'}</span></button>
       </div>
       <div id="controls-content" className="dock-content">
         <Disclosure section={face === 'front' ? 'mixing' : 'harmony'} label={face === 'front' ? 'Mix settings' : 'Harmony settings'}>
@@ -280,13 +320,16 @@ export function Workspace() {
     </aside>
   )
   const inspectorPanel = (
-    <aside id="color-panel" className="dock color" ref={colorPanel} role={panelsInTabs ? 'tabpanel' : undefined}
-      aria-labelledby={panelsInTabs ? 'color-tab' : undefined} aria-label={panelsInTabs ? undefined : 'Color inspector'}>
+    <aside id="color-panel" className="dock color" ref={colorPanel} role={usePanelTabs ? 'tabpanel' : undefined}
+      aria-labelledby={usePanelTabs ? 'color-tab' : undefined} aria-label={usePanelTabs ? undefined : 'Color inspector'}>
       <div className="dock-heading">
         <h2 tabIndex={-1}>Color</h2>
         <button className="icon-button collapse" aria-controls="color-content" aria-expanded={colorOpen}
           aria-label={colorOpen ? 'Collapse color inspector' : 'Expand color inspector'}
-          data-tooltip={colorOpen ? 'Collapse color inspector' : 'Expand color inspector'} onClick={() => setOpen('color', !colorOpen)}><ChevronDown /></button>
+          data-tooltip={colorOpen ? 'Collapse color inspector' : undefined} onClick={() => {
+            if (!colorOpen) setTab('color')
+            setOpen('color', !colorOpen)
+          }}><span className="edge-label"><ChevronDown />{!colorOpen && 'Color'}</span></button>
       </div>
       <div id="color-content" className="dock-content">
         <ColorInspector tool={tool} selected={selected} samples={samples} select={select} preferred={format} />
@@ -311,7 +354,7 @@ export function Workspace() {
   )
   return (
     <LayoutPreferences.Provider value={preferences}>
-    <div className="workspace" data-focus={focused} data-controls={controlsOpen} data-color={colorOpen} data-tab={tab} ref={app}>
+    <div className="workspace" data-focus={focused} data-controls={controlsOpen} data-color={colorOpen} data-tab={visibleTab} ref={app}>
       <header className="toolbar">
         <h1 className="identity">
           <svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true">
@@ -328,13 +371,12 @@ export function Workspace() {
           ))}
         </div>
         <div className="toolbar-end">
-          {!focused && <button className="icon-button" aria-label="Open color tools" data-tooltip="Color tools" disabled={tool.flipping}
-            onClick={() => { setToolsVisited(true); toolsDialog.current?.showModal() }}><SlidersHorizontal /></button>}
+          {!focused && <ToolLink ref={toolsLink} href="/tools" className="workspace-tools-link">Tools</ToolLink>}
           {!focused && <button className="icon-button" aria-label="Open saved palettes" data-tooltip="Saved palettes"
-            onClick={() => libraryDialog.current?.showModal()}><LibraryBig /></button>}
+            onClick={() => libraryDialog.current?.showModal()}><LibraryBig /><span className="toolbar-label">Saved palettes</span></button>}
           {viewInMenu ? (
             <>
-              <button ref={viewButton} popoverTarget="view-commands" onKeyDown={tiltKeys}>{tool.inspect ? 'Tilt on' : 'View'}<ChevronDown /></button>
+              <button ref={viewButton} className="view-trigger" popoverTarget="view-commands" onKeyDown={tiltKeys}>{tool.inspect ? 'Tilt on' : 'View'}<ChevronDown /></button>
               <div ref={menu} id="view-commands" popover="auto" className="view-popover">
                 <fieldset className="view-actions" disabled={tool.flipping}>{viewActions}</fieldset>
               </div>
@@ -358,7 +400,7 @@ export function Workspace() {
         {selected && <CopyColor value={selected.hex} label="Copy HEX" />}
       </section>
       {strip}
-      <div className="panel-tabs segmented" role="tablist" aria-label="Workspace panels">
+      {controlsOpen && colorOpen && <div className="panel-tabs segmented" role="tablist" aria-label="Workspace panels">
         {(['controls', 'color'] as const).map((panel) => (
           <button key={panel} id={panel + '-tab'} role="tab" aria-controls={panel + '-panel'}
             aria-selected={panel === tab} tabIndex={panel === tab ? 0 : -1} onClick={() => setTab(panel)}
@@ -370,38 +412,14 @@ export function Workspace() {
               document.getElementById(next + '-tab')?.focus()
             }}>{panel === 'controls' ? 'Controls' : 'Color'}</button>
         ))}
-      </div>
+      </div>}
       {viewInMenu && controlsPanel}
       {viewInMenu && inspectorPanel}
       <PaletteLibrary dialog={libraryDialog} library={library} format={format} />
-      <dialog ref={toolsDialog} className="library color-tools-dialog" aria-labelledby="color-tools-title">
-        <header>
-          <h2 id="color-tools-title">Color tools</h2>
-          <button className="icon-button" aria-label="Close color tools" onClick={() => toolsDialog.current?.close()}><X /></button>
-        </header>
-        {toolsVisited && <Suspense fallback={<p role="status">Loading color tools…</p>}>
-          <ColorTools
-            palette={library.working?.colors.length ? library.working.colors.map(({ hex }) => hex) : paletteEntries(tool).map(({ sample }) => sample.hex)}
-            palettes={library.palettes}
-            addColors={(id, values) => {
-              const colors = values.flatMap((hex) => paletteColor(hex) ?? [])
-              if (id) library.update(id, (palette) => ({ ...palette, colors: [...palette.colors, ...colors] }))
-              else library.create('Image colors', colors)
-            }}
-            setKey={(value) => {
-              const match = nearestColor(fromHex(value), hueFamilies(tool.rearPlate.settings.model))
-              if (!match) return
-              if (tool.pose.face === 'front') tool.flip(false)
-              tool.setRearKey(match.index)
-              toolsDialog.current?.close()
-            }}
-          />
-        </Suspense>}
-      </dialog>
       <dialog ref={exportDialog} className="library export-dialog" aria-labelledby="export-title" onClose={() => setExportOpen(false)}>
         <header>
           <h2 id="export-title">Export and backup</h2>
-          <button className="icon-button" aria-label="Close export and backup" onClick={() => exportDialog.current?.close()}><X /></button>
+          <button className="icon-button" data-tooltip="Close export" aria-label="Close export and backup" onClick={() => exportDialog.current?.close()}><X /></button>
         </header>
         {exportOpen && <Suspense fallback={<p role="status">Loading export tools…</p>}>
           <ExportPanel

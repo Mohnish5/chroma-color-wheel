@@ -1,6 +1,20 @@
 # Chroma workspace specification
 
-**Phase 5 workspace.** [Product](PRODUCT.md) defines the audience, [wheel specification](WHEEL_SPEC.md) owns mechanics and color, and [roadmap](ROADMAP.md) sets scope.
+**Production workspace.** The [product brief](PRODUCT.md) defines the audience, the [wheel specification](WHEEL_SPEC.md) covers mechanics and color, and the [roadmap](ROADMAP.md) records verification.
+
+## Color Tools pages
+
+Tools opens a page directory from the wheel toolbar. The directory leads with a large sample photograph alongside smaller contrast, simulation, proportion and poster specimens. Links use the specimen and its attached caption as one target. The shell uses the wheel’s neutral tokens in both themes, with content color reserved for samples.
+
+Each tool has a title, a compact tool index and a workbench. The main column holds the specimen and its interactive controls. The palette rail offers the studio example, wheel colors, working palette and saved palettes. Below 49rem, the rail stacks beneath the specimen and mobile inputs use 16px text. Numeric readouts use tabular figures. Secondary disclosures hold coordinate entry or swatch comparisons.
+
+At 64rem and above the theory entry pairs the simultaneous contrast example and caption across the final row. On the three-column tablet grid it completes the row alongside Distribution and Design previews. Keep the six tool links on one horizontally scrollable line. Reveal the active link within that line without scrolling the page. Preserve its underline, inset focus indicator and native link behavior.
+
+Use one field legend for each contrast color and keep the picker and HEX input aligned. Associate incomplete edits with the inline error and restore the last valid value when focus leaves. Keep the image target stationary while sampling. Show the loaded file name once and place sampling feedback below the preview.
+
+The still-life asset was generated for Chroma with ImageGen and is served locally. The route mounts the existing tool functions and leaves the wheel renderer unmounted until the user returns to the instrument.
+
+Keep the wheel controls and semantic readouts available with Flat mode when WebGL 2 fails. Retain the polite unavailable status and preserve selection and alignment. If a route or application module fails to load, show a reload action. The application may restore a session from saved preferences after reload. The wheel pose belongs to the current session.
 
 ## Direction
 
@@ -37,7 +51,7 @@ Dimensions are CSS pixels at a 16px root. Use rem for type, spacing, breakpoints
 
 **Compact layout.** Use a single 52px toolbar, stage, selected-color row, palette, then a two-tab region labeled Controls and Color. Default to Controls. Stage height is `min(100vw, 56svh)` with a 256px minimum. Never lock page scrolling. The 52px selection row holds a 28px chip, sample name over HEX, a disclosure chevron and a separate 44px Copy HEX button. Tapping the summary opens Color and focuses the Exposed color selector. With no selection show “Choose a color” and open the exposed-color list. Picking on the disc updates the row in place without opening a panel or scrolling. Keep the current tab when flipping. Use native buttons with tab semantics, arrow navigation and one active panel. Keep redundant panel headings visually hidden in the tab layout. Include bottom safe-area padding.
 
-At 390 × 844 the first screen should fit the toolbar, 390px stage, selection, palette, tabs and first setting. Below 400px keep the mark, both face names and View, hide the wordmark visually and retain its accessible name. Increase row heights for text enlargement. Allow long values to break and panel fields to stack. Use minimum heights for toolbar and palette tracks so larger text can expand them. Only the swatch rail may scroll horizontally.
+At 390 × 844 the first screen should fit the toolbar, 390px stage, selection, palette, tabs and first setting. Below 480px keep the mark, both face names and View, hide the wordmark visually and retain its accessible name. Increase row heights for text enlargement. Allow long values to break and panel fields to stack. Use minimum heights for toolbar and palette tracks so larger text can expand them. Only the swatch rail may scroll horizontally inside the wheel workspace.
 
 ## Visual system
 
@@ -82,7 +96,8 @@ Right-align Tilt (existing Inspect), 3D / Flat, zoom out, percentage, zoom in, R
 - Preserve [input rules](WHEEL_SPEC.md#input-contract). Grab the mask or rim to rotate, tap a sample to inspect, cancel with Escape. Tilt routes dragging to the whole instrument. Show grab/grabbing for rotation and the move cursor for tilt. Keep page zoom and scrolling outside manipulation areas.
 - Zoom runs 70–150% in 10% steps. Reset restores 100%, default tilt and rotation input without changing disc angles. Flat uses the same samples. While 3D loads, retain the flat plate. On WebGL loss keep Flat, omit unavailable depth actions and announce “3D unavailable. Using flat view.”
 - Fullscreen expands the stage within the app, hides docks and palette, keeps the toolbar with an explicit Exit action and restores the layout and focus on Escape or exit. Use native fullscreen when available with the same in-page layout as fallback. Preserve selection and view.
-- Keep the current 250ms full flip and distance-dependent snap of up to 150ms. No palette transitions, delayed readouts, panel slides or idle animation. Respect reduced motion and the immediate keyboard and flat flips.
+- Keep the interruptible 250ms full flip. Record the projected press angle and count the entire displacement after the drag threshold. Snap only on release over 70–120ms with `cubic-bezier(.23,1,.32,1)`. Keyboard and flat flips are immediate. Use the same ease-out for the 140ms desktop grid resize. Reduced motion skips both object and layout animation. Keep palette changes, direct manipulation and handle feedback immediate.
+- Show Saved palettes and Export text alongside their icons from 78rem. At narrow widths retain single-row access to both faces, Tools, saved palettes and View. Keep the edge handles at 30px wide and the collapsed tray label at 32px high with at least 44px hit areas. A dialog owns its keyboard commands, close action and icon hints. Keep its header reachable when the content scrolls.
 
 ### Left dock
 
@@ -102,7 +117,7 @@ Keep HSV, OKLCH, CIELAB and approximate CMYK under More formats. Preserve the di
 
 ### Connected palette
 
-Use the bottom 96px across the full grid. Align a **Mixes** or **Harmony** label, copy format select and Copy palette button in the left dock width, with the two controls side by side beneath the label. On portrait tablet allocate 224px to actions. On compact screens place format and Copy palette in a 52px row above the swatches and omit the heading visually.
+Use the bottom 96px across the full grid. Align **Mixes** or the active harmony name, copy format select and Copy palette button in the left dock width, with the two controls side by side beneath the label. On portrait tablet allocate 224px to actions. On compact screens keep the disclosure and Save action above the format and copy row. A collapsed tray shows only its disclosure, name and optional miniature colors.
 
 The remaining width is one edge-to-edge ribbon. Each cell uses a 44px color block and 52px neutral caption with name above HEX and a separate trailing Copy icon. Use equal flexible widths, minimum 148px, fitting an integer number of complete cells. Keep front captions short (“Add blue”), rear captions use the hue name with variation in the accessible name, and monochromatic captions use band names. Show full identities in the inspector. Mark the selected cell with a black/white inset double outline, centered 8 × 2px ink tick on its caption and pressed semantics. Keep keyboard focus visibly distinct.
 
@@ -117,7 +132,7 @@ The remaining width is one edge-to-edge ribbon. Each cell uses a 44px color bloc
 
 Maintain WCAG 2.2 AA contrast, 2px ink focus with 2px offset, system colors in forced contrast and descriptive names independent of hue. Keep native keyboard access to every exposed color through the select. Use one Tab stop for the active swatch, arrows to move focus, Enter or Space to select and Tab again for its copy button. Follow visual reading order at each layout. Announce committed changes only. Keep focus visible after reflow and return it to the opener after dismissal.
 
-Avoid decorative gradients, glass, floating cards, oversized radii, badges, emoji, filler instructions, marketing copy and fake tools. Keep saved palettes, extraction, analysis and exports out of this workspace pass.
+Avoid decorative gradients, glass, floating cards, oversized radii, badges, emoji, filler instructions, marketing copy and fake tools. Keep saved palettes and exports in secondary dialogs and analysis tools on dedicated pages.
 
 ## Maintenance checks
 
@@ -125,3 +140,38 @@ Avoid decorative gradients, glass, floating cards, oversized radii, badges, emoj
 2. Reuse the dock contents in the phone tabs. Keep shortcuts out of editable fields. Alt+Shift with M, H, R, S and I selects Mixing, selects Harmony, resets the view, toggles snapping and opens Color respectively.
 3. Derive the ribbon and inspector from the same pose, visible samples and print tables. Subscribe to sector changes through Instrument, reuse alignment helpers and harmonyPalette, and centralize formatting and clipboard fallback. Keep rendering, geometry, color math and gesture handling intact.
 4. Verify both faces and themes at 1440 × 900, 1280 × 800, 1024 × 768, 820 × 1180, 390 × 844, 320 × 568 and short landscape. Check keyboard, touch, 200% zoom, 12 custom colors, split windows, flip persistence, denied clipboard, fullscreen exit and WebGL loss. Run unit tests, build and Playwright journeys. Require matching wheel, palette, inspector and clipboard values in 3D and Flat.
+
+## Phase 7C review
+
+Reviewed the React and TypeScript workspace, native controls, CSS tokens, Three.js wheel and flat fallback against AGENTS.md, PRODUCT.md, DESIGN.md, WHEEL_SPEC.md and ROADMAP.md. The review covered the rendered interface and its input behavior. Color calculations and physical construction stayed unchanged.
+
+| Domain | Evidence inspected | Result |
+| --- | --- | --- |
+| Accessibility | Edge accessibility tree, toolbar Tab order, modal focus, HEX errors | 2 fixes |
+| Layout | Both faces, tabs, collapsed handles, all six Tools pages and directory | 2 fixes |
+| Writing | Image chooser, offline status and tool captions | 1 fix |
+| Typography | Inspector headings, palette labels, numeric values, contrast form | 1 fix |
+| Colors | Dark and light captures, printed windows against semantic samples | Existing palette and selection contrast retained |
+| UI | Saved palettes, export preview, toolbar and copy feedback | 2 fixes |
+| Motion | Drag, cancellation, snap, flip interruption, panel resizing and reduced motion | 2 fixes |
+
+| Severity | Domain | Location | Before | After | Why |
+| --- | --- | --- | --- | --- | --- |
+| High | Motion | `src/interaction/instrument.ts:48` | First movement discarded | Track from press and suspend within the pivot | A single move could lose an entire drag |
+| Medium | Accessibility | `src/workspace/Workspace.tsx:207` | Wheel shortcuts active under Saved palettes | Dialog owns keyboard input | Prevent hidden changes |
+| Medium | Accessibility | `src/workspace/PaletteLibrary.tsx:94`, `tools/PaletteTools.tsx:13` | Errors detached from fields and stale invalid HEX | Associate errors, focus invalid submissions and revert incomplete contrast entries on blur | The displayed pair agrees with the preview after editing |
+| Medium | Layout | `src/styles/workspace.css:415` | Toolbar wrapped at narrow and intermediate widths | Compact spacing and mark below 480px | Keep room for the disc |
+| Medium | UI | `src/workspace/Tooltips.tsx:52`, `Workspace.tsx:376` | Ambiguous icons, missing tool and dialog hints | Label frequent actions on wide screens and render hints in the active layer | Make actions discoverable by mouse and keyboard |
+| Medium | UI | `src/workspace/PaletteLibrary.tsx:40`, `src/styles/workspace.css:580` | Empty copy actions and scrolling close controls | Omit empty copy and pin dialog headers | Keep actions useful on short displays |
+| Low | Layout | `src/workspace/tools/tools.css:24` | Three mobile navigation rows and an incomplete directory grid | One scrollable row and aligned theory specimen | Reveal the example sooner |
+| Low | Typography | `src/workspace/ColorInspector.tsx:132`, `tools/PaletteTools.tsx:78` | Repeated headings above the same control | Single visible label per group | Improve scanning without losing field names |
+| Low | Writing | `src/workspace/tools/ImageColors.tsx:124`, `exports/ExportPanel.tsx:76` | File chooser contradicted the demo and repeated status text | Name the loaded file once and shorten status and examples | Clarify what is being sampled or downloaded |
+| Low | Motion | `src/interaction/instrument.ts:201`, `src/styles/workspace.css:536` | Up to 150ms snap and fading handles | 70–120ms ease-out and instant handle feedback | Keep repeated adjustments precise |
+
+**Verification.** Ran `npm test`, `npm run build` and `npm run test:e2e` with CHROMA_BROWSER set to msedge. All 38 unit and 25 browser tests passed. Captured both faces at seven sizes from 320 × 568 to 1440 × 900 including 740 × 375 landscape. Checked Tools at 320, 820 and 1440px, modal scrolling layouts, the first 17 Tab stops and control names in the accessibility tree. Playwright verified keyboard and touch paths, copy confirmation and denial, flat fallback, navigation, palette persistence and exports.
+
+The final breakpoint check found a second toolbar wrap between 400 and 450px. After extending the compact toolbar, the production rebuild and all six workspace tests passed, including added checks at 400, 430 and 480px.
+
+**Not verified** on physical touch hardware, screen readers, non-Chromium browsers or at 200% browser zoom. No full WCAG certification or hardware frame timing. Vite still flags the 932 kB physical renderer chunk.
+
+**Interface and motion verdict — Approve** for the reviewed scope. No high-severity finding remains.

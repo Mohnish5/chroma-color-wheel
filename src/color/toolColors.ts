@@ -1,4 +1,4 @@
-import { converter } from 'culori'
+import { converter } from 'culori/fn'
 import { canonical, fromHex, hex, linear, luminance, rgb, type Color } from './color'
 import { shade, tint } from './mixing'
 import { grayscale } from './value'
@@ -59,7 +59,7 @@ export function pixelColor(bytes: ArrayLike<number>, index = 0) {
   return rgb(channel(0), channel(1), channel(2))
 }
 
-// Rank 5-bit RGB buckets by population. Return each bucket's actual mean.
+// Rank 5-bit RGB buckets by population and skip perceptually close swatches.
 export function dominantColors(bytes: Uint8ClampedArray, count: number) {
   const histogram = new Map<number, { r: number; g: number; b: number; count: number }>()
   for (let index = 0; index < bytes.length; index += 4) {
@@ -71,8 +71,13 @@ export function dominantColors(bytes: Uint8ClampedArray, count: number) {
     if (bucket) { bucket.r += r; bucket.g += g; bucket.b += b; bucket.count++ }
     else histogram.set(key, { r, g, b, count: 1 })
   }
-  return [...histogram.values()].sort((a, b) => b.count - a.count).slice(0, count)
-    .map(({ r, g, b, count }) => hex(rgb(r / count, g / count, b / count)))
+  const selected: Color[] = []
+  for (const bucket of [...histogram.values()].sort((a, b) => b.count - a.count)) {
+    if (selected.length >= count) break
+    const sample = rgb(bucket.r / bucket.count, bucket.g / bucket.count, bucket.b / bucket.count)
+    if (selected.every((color) => distance(sample, color) >= 0.096 ** 2)) selected.push(sample)
+  }
+  return selected.map(hex)
 }
 
 export function redistribute(values: readonly [number, number, number], index: number, next: number): [number, number, number] {
