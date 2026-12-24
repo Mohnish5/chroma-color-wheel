@@ -7,12 +7,14 @@ import {
   useMemo,
   useRef,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { fit, type Instrument } from '../../interaction/instrument'
 import { plate } from './print'
 
 const Physical = lazy(() => import('./Physical'))
 type Props = { tool: Instrument }
+export type WheelCapture = (resolution: number, background?: string) => HTMLCanvasElement
 class Recovery extends Component<Props & { children: ReactNode }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -52,7 +54,7 @@ function Flat({ tool }: Props) {
   )
 }
 
-export function Viewport({ tool }: Props) {
+export function Viewport({ tool, capture }: Props & { capture?: RefObject<WheelCapture | null> }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const cancel = () => tool.cancel()
@@ -81,7 +83,7 @@ export function Viewport({ tool }: Props) {
       ) : (
         <Recovery tool={tool}>
           <Suspense fallback={<Flat tool={tool} />}>
-            <Physical tool={tool} rear={tool.rearPlate} />
+            <Physical tool={tool} rear={tool.rearPlate} capture={capture} />
           </Suspense>
         </Recovery>
       )}

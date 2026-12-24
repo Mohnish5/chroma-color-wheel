@@ -3,8 +3,9 @@ import { ChevronDown } from 'lucide-react'
 
 const defaults = {
   controls: true, color: true, front: true, rear: true, saved: true,
-  mixing: true, harmony: true, rotation: true, sample: true, values: true, context: true,
+  mixing: true, harmony: true, harmonyAdvanced: true, rotation: true, sample: true, values: true, context: true,
   formats: false, editor: false, shortcuts: false,
+  imageTools: true, contrastTools: false, visionTools: false, distributionTools: false, designTools: false, theoryTools: false,
 }
 type Section = keyof typeof defaults
 

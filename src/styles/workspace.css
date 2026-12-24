@@ -94,6 +94,9 @@ select, textarea { min-inline-size: 0; background: var(--field); border-color: v
 .toolbar-end, .view-actions, .zoom { display: flex; align-items: center; }
 .toolbar-end { justify-content: flex-end; gap: .25rem; padding-inline-end: var(--dock-padding); }
 .view-actions { gap: .25rem; }
+@media (pointer: coarse) and (60rem <= width < 68rem) and (height >= 40rem) {
+  .toolbar { grid-template-columns: minmax(0, 1fr) auto auto; }
+}
 .zoom output { min-inline-size: 3.25rem; text-align: center; }
 .view-popover, .copy-popover {
   position: fixed;
@@ -442,6 +445,24 @@ button[data-copied="true"] .copy-check { opacity: 1; }
 .rotation-section[open] > summary { padding-inline-end: 7rem; }
 .rotation-section .rotation { margin-block-start: .25rem; padding-block-start: 0; }
 .rotation-snap { position: absolute; inset-block-start: 0; inset-inline-end: 0; background: var(--surface); }
+.harmony-advanced { position: relative; }
+.harmony-advanced[open] > summary { inline-size: 50%; }
+.harmony-advanced > .field:first-of-type {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 50%;
+  display: block;
+}
+.harmony-advanced > .field:first-of-type > span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.harmony-advanced > :is(.field, .note):not(:first-of-type),
+.harmony-advanced > summary + .field + .note { margin-block-start: .25rem; }
 .context-section .sample-context { margin-block-start: .25rem; }
 .inspector-content { gap: .625rem; }
 .tray-header { display: flex; align-items: center; justify-content: space-between; gap: .25rem; min-inline-size: 0; }

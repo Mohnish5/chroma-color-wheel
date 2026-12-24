@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { hueFamilies, relationships, variations, type HarmonySettings } from '../color/harmony'
 import type { Instrument } from '../interaction/instrument'
+import { Disclosure } from './layout'
 
 function Choices<T extends string | number>({
   label,
@@ -153,43 +154,45 @@ export function HarmonyControls({ tool }: { tool: Instrument }) {
             </button>
           </section>
         )}
-        <Choices<HarmonySettings['diagram']>
-          label="Diagram"
-          compact="Diagram"
-          value={diagram}
-          options={[
-            { value: 'focused', label: 'Focused' },
-            { value: 'reference', label: 'Reference' },
-          ]}
-          change={(diagram) => update({ diagram })}
-        />
-        {relationship === 'monochromatic' ? (
-          <p className="note">Pure hue, tint, tone and shade</p>
-        ) : (
-          <Choices<HarmonySettings['variation']>
-            label="Palette variation"
-            compact="Palette"
-            value={variation}
-            options={variations.map((label, value) => ({
-              label,
-              value: value as HarmonySettings['variation'],
-            }))}
-            change={(variation) => update({ variation })}
+        <Disclosure section="harmonyAdvanced" label="Advanced" className="harmony-advanced">
+          <Choices<HarmonySettings['diagram']>
+            label="Diagram"
+            compact="Diagram"
+            value={diagram}
+            options={[
+              { value: 'focused', label: 'Focused' },
+              { value: 'reference', label: 'Reference' },
+            ]}
+            change={(diagram) => update({ diagram })}
           />
-        )}
-        <label className="field note">
-          <span>
-            Variation strength <output>{Math.round(strength * 100)}%</output>
-          </span>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            value={Math.round(strength * 100)}
-            aria-label="Variation strength"
-            onChange={(event) => update({ strength: event.target.valueAsNumber / 100 })}
-          />
-        </label>
+          {relationship === 'monochromatic' ? (
+            <p className="note">Pure hue, tint, tone and shade</p>
+          ) : (
+            <Choices<HarmonySettings['variation']>
+              label="Palette variation"
+              compact="Palette"
+              value={variation}
+              options={variations.map((label, value) => ({
+                label,
+                value: value as HarmonySettings['variation'],
+              }))}
+              change={(variation) => update({ variation })}
+            />
+          )}
+          <label className="field note">
+            <span>
+              Variation strength <output>{Math.round(strength * 100)}%</output>
+            </span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              value={Math.round(strength * 100)}
+              aria-label="Variation strength"
+              onChange={(event) => update({ strength: event.target.valueAsNumber / 100 })}
+            />
+          </label>
+        </Disclosure>
       </fieldset>
 
   )

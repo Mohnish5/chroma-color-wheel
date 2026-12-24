@@ -1,5 +1,6 @@
 import { Canvas, useThree } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import type { WheelCapture } from './Viewport'
 import {
   BufferGeometry,
   Color,
@@ -162,10 +163,45 @@ function Board({
   )
 }
 
-function Assembly({ tool, rear }: Props & { rear: RearPlate }) {
+type AssemblyProps = Props & { rear: RearPlate; capture?: RefObject<WheelCapture | null> }
+
+function Assembly({ tool, rear, capture }: AssemblyProps) {
   const root = useRef<Group>(null),
     pivot = useRef<Group>(null)
-  const { size, invalidate, gl } = useThree()
+  const { size, invalidate, gl, scene, camera } = useThree()
+  useLayoutEffect(() => {
+    if (!capture) return
+    capture.current = (resolution, background) => {
+      const context = gl.getContext()
+      if (context.isContextLost()) throw Error('3D is unavailable. Use flat PNG or SVG.')
+      if (resolution > context.getParameter(context.MAX_RENDERBUFFER_SIZE)) {
+        throw Error('This graphics device cannot render at that size. Try a lower resolution or flat PNG.')
+      }
+      const canvas = document.createElement('canvas')
+      const scale = resolution / Math.max(size.width, size.height)
+      canvas.width = Math.max(1, Math.round(size.width * scale))
+      canvas.height = Math.max(1, Math.round(size.height * scale))
+      const frame = canvas.getContext('2d')
+      if (!frame) throw Error('PNG rendering is unavailable.')
+      const pixelRatio = gl.getPixelRatio()
+      try {
+        gl.setPixelRatio(1)
+        gl.setSize(canvas.width, canvas.height, false)
+        gl.render(scene, camera)
+        if (background) {
+          frame.fillStyle = background
+          frame.fillRect(0, 0, canvas.width, canvas.height)
+        }
+        frame.drawImage(gl.domElement, 0, 0)
+        return canvas
+      } finally {
+        gl.setSize(size.width, size.height, false)
+        gl.setPixelRatio(pixelRatio)
+        invalidate()
+      }
+    }
+    return () => { capture.current = null }
+  }, [capture, size, gl, scene, camera, invalidate])
   useEffect(() => {
     const loss = (event: Event) => {
       event.preventDefault()
@@ -220,7 +256,7 @@ function Assembly({ tool, rear }: Props & { rear: RearPlate }) {
   )
 }
 
-export default function Physical({ tool, rear }: Props & { rear: RearPlate }) {
+export default function Physical({ tool, rear, capture }: AssemblyProps) {
   return (
     <Canvas
       orthographic
@@ -230,7 +266,7 @@ export default function Physical({ tool, rear }: Props & { rear: RearPlate }) {
       gl={{ antialias: true, alpha: true }}
       flat
     >
-      <Assembly tool={tool} rear={rear} />
+      <Assembly tool={tool} rear={rear} capture={capture} />
     </Canvas>
   )
 }

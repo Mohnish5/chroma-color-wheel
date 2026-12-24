@@ -1,19 +1,26 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
-import { ChevronDown, LayoutTemplate, LibraryBig, Maximize, Minimize, Minus, Moon, Orbit, Plus, RotateCcw, RotateCw, Sun } from 'lucide-react'
+import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import { ChevronDown, Download, LayoutTemplate, LibraryBig, Maximize, Minimize, Minus, Moon, Orbit, Plus, RotateCcw, RotateCw, SlidersHorizontal, Sun, X } from 'lucide-react'
 import { wrap, type Layer } from '../interaction/angles'
 import { Instrument } from '../interaction/instrument'
 import { exposed, type Sample } from '../interaction/pick'
-import { Viewport } from '../wheel/render/Viewport'
+import { Viewport, type WheelCapture } from '../wheel/render/Viewport'
 import { MixingControls } from './MixingInspector'
 import { HarmonyControls } from './HarmonyInspector'
 import { ColorInspector } from './ColorInspector'
 import { copyFormats, type CopyFormat } from '../color/readouts'
 import { CopyColor } from './CopyColor'
 import { Tooltips } from './Tooltips'
-import { Palette } from './Palette'
+import { Palette, paletteEntries } from './Palette'
 import { Disclosure, LayoutPreferences, useLayoutPreferences } from './layout'
 import { paletteColor, usePaletteLibrary } from './savedPalettes'
 import { PaletteLibrary, SavedPaletteTray } from './PaletteLibrary'
+import { fromHex } from '../color/color'
+import { hueFamilies, relationships } from '../color/harmony'
+import { models } from '../color/mixing'
+import { nearestColor } from '../color/toolColors'
+
+const ColorTools = lazy(() => import('./tools/ColorTools'))
+const ExportPanel = lazy(() => import('./exports/ExportPanel'))
 
 const compactView = matchMedia('(width < 60rem), (height < 40rem)')
 const compactPanels = matchMedia('(width < 42.5rem), (height < 40rem)')
@@ -81,6 +88,11 @@ export function Workspace() {
   const { controls: controlsOpen, color: colorOpen } = layout
   const library = usePaletteLibrary()
   const libraryDialog = useRef<HTMLDialogElement>(null)
+  const toolsDialog = useRef<HTMLDialogElement>(null)
+  const exportDialog = useRef<HTMLDialogElement>(null)
+  const captureWheel = useRef<WheelCapture>(null)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [toolsVisited, setToolsVisited] = useState(false)
   const [focused, setFocused] = useState(false)
   const [, render] = useReducer((n) => n + 1, 0)
   const app = useRef<HTMLDivElement>(null)
@@ -178,6 +190,7 @@ export function Workspace() {
   }
   const shortcuts = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.repeat || event.defaultPrevented) return
+    if (toolsDialog.current?.open || exportDialog.current?.open) return
     if (event.target instanceof Element && event.target.closest('input, select, textarea, [contenteditable]')) return
     switch (event.code) {
       case 'KeyM': if (tool.pose.face !== 'front') tool.flip(false); break
@@ -219,6 +232,12 @@ export function Workspace() {
         onClick={() => runViewCommand(() => { preferences.reset(); setTab('controls'); library.setWorking(undefined) })}>
         <LayoutTemplate />{viewInMenu && 'Reset workspace layout'}
       </button>}
+      {!focused && <button className="icon-button" data-tooltip="Export and backup" aria-label="Export and backup" onClick={() => {
+        closeMenu()
+        if (viewInMenu) viewButton.current?.focus()
+        setExportOpen(true)
+        exportDialog.current?.showModal()
+      }}><Download />{viewInMenu && 'Export and backup'}</button>}
       {!focused && <button ref={fullscreenButton} className="icon-button" data-tooltip="Fullscreen" aria-label="Fullscreen" onClick={enterFocus}>
         <Maximize />{viewInMenu && 'Fullscreen'}
       </button>}
@@ -276,7 +295,7 @@ export function Workspace() {
   )
   const stage = (
     <main className="stage" aria-label={face === 'front' ? 'Mixing wheel' : 'Harmony wheel'} data-tilt={tool.inspect}>
-      <Viewport tool={tool} />
+      <Viewport tool={tool} capture={captureWheel} />
     </main>
   )
   const strip = (
@@ -286,7 +305,7 @@ export function Workspace() {
         libraryDialog.current?.showModal()
       }} /> :
       <Palette tool={tool} selected={selected} select={select} format={format} setFormat={setFormat} save={(name, colors) => {
-        library.create(name, colors.map((value) => paletteColor(value)!))
+        library.create(name, colors.map(({ hex, name }) => ({ ...paletteColor(hex)!, name })))
         libraryDialog.current?.showModal()
       }} />
   )
@@ -309,6 +328,8 @@ export function Workspace() {
           ))}
         </div>
         <div className="toolbar-end">
+          {!focused && <button className="icon-button" aria-label="Open color tools" data-tooltip="Color tools" disabled={tool.flipping}
+            onClick={() => { setToolsVisited(true); toolsDialog.current?.showModal() }}><SlidersHorizontal /></button>}
           {!focused && <button className="icon-button" aria-label="Open saved palettes" data-tooltip="Saved palettes"
             onClick={() => libraryDialog.current?.showModal()}><LibraryBig /></button>}
           {viewInMenu ? (
@@ -353,6 +374,51 @@ export function Workspace() {
       {viewInMenu && controlsPanel}
       {viewInMenu && inspectorPanel}
       <PaletteLibrary dialog={libraryDialog} library={library} format={format} />
+      <dialog ref={toolsDialog} className="library color-tools-dialog" aria-labelledby="color-tools-title">
+        <header>
+          <h2 id="color-tools-title">Color tools</h2>
+          <button className="icon-button" aria-label="Close color tools" onClick={() => toolsDialog.current?.close()}><X /></button>
+        </header>
+        {toolsVisited && <Suspense fallback={<p role="status">Loading color tools…</p>}>
+          <ColorTools
+            palette={library.working?.colors.length ? library.working.colors.map(({ hex }) => hex) : paletteEntries(tool).map(({ sample }) => sample.hex)}
+            palettes={library.palettes}
+            addColors={(id, values) => {
+              const colors = values.flatMap((hex) => paletteColor(hex) ?? [])
+              if (id) library.update(id, (palette) => ({ ...palette, colors: [...palette.colors, ...colors] }))
+              else library.create('Image colors', colors)
+            }}
+            setKey={(value) => {
+              const match = nearestColor(fromHex(value), hueFamilies(tool.rearPlate.settings.model))
+              if (!match) return
+              if (tool.pose.face === 'front') tool.flip(false)
+              tool.setRearKey(match.index)
+              toolsDialog.current?.close()
+            }}
+          />
+        </Suspense>}
+      </dialog>
+      <dialog ref={exportDialog} className="library export-dialog" aria-labelledby="export-title" onClose={() => setExportOpen(false)}>
+        <header>
+          <h2 id="export-title">Export and backup</h2>
+          <button className="icon-button" aria-label="Close export and backup" onClick={() => exportDialog.current?.close()}><X /></button>
+        </header>
+        {exportOpen && <Suspense fallback={<p role="status">Loading export tools…</p>}>
+          <ExportPanel
+            live={{
+              name: face === 'front' ? 'Chroma Mixes' : relationships[tool.rearPlate.settings.relationship][0],
+              colors: paletteEntries(tool).map(({ sample }) => ({ name: sample.name, hex: sample.hex })),
+            }}
+            library={library}
+            wheel={{
+              face, rim: tool.angles.rim, rotation: tool.angles.mask, size: 1024,
+              front: tool.frontColors, rear: tool.rearPlate,
+              model: face === 'front' ? models[tool.mixing.model] : tool.rearPlate.settings.model.toUpperCase(),
+            }}
+            capture={captureWheel.current ?? undefined}
+          />
+        </Suspense>}
+      </dialog>
       <Tooltips />
     </div>
     </LayoutPreferences.Provider>

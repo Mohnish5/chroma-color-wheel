@@ -81,13 +81,35 @@ The wheel remains the focal point. Keep the single neutral stage and connected s
 
 The two docks and the Mixing and Harmony trays open independently. Compact trays keep miniature swatches and a copy action. The expanded Mixing tray includes base, addition and result chips. Section disclosures and the layout reset apply to the workspace chrome. Fullscreen temporarily hides that chrome and restores the current arrangement on exit.
 
+Harmony has a separate Advanced disclosure for diagram, palette variation and variation strength. It starts open and remembers its state independently of Harmony settings. Collapsing it keeps the key color and relationship controls available.
+
 Save a live palette as a snapshot or create a custom palette in the toolbar library. Saved colors use the engine's HEX validation and copy formats. Search, rename, duplicate, delete, add, remove, lock, randomize and reorder in the library. Drag handles and move buttons share the same order. Undo and redo cover the current session. Saved palettes and the working palette selection persist locally. Loading a saved palette replaces the tray until Show live is pressed.
 
 **Verified.** 29 unit tests and all 14 Edge browser tests passed. After correcting library clipping at 320px, rebuilt production and reran both Phase 6A journeys successfully. They cover independent collapse, reclaimed wheel space, reset, fullscreen and reload, and mobile palette creation, drag reordering, locking, undo and redo, search, loading and deletion. Checked both themes and saved Harmony snapshots in Edge at 1024, 820, 390 and 320px, with a narrow RTL check. Vite still reports the existing 3D chunk size advisory. Physical mobile hardware and browser zoom at 200% remain unverified.
 
-### 6B. Additional color tools and exports
+The Advanced disclosure follow-up passed all 29 unit tests, the production build and all 14 Edge browser tests. Keyboard disclosure and reflow also passed at 1440, 1024, 820, 390 and 320px across both themes, including RTL at 390px. The layout journey verifies that Advanced stays collapsed after reload and leaves the key color available.
 
-Planned tools include image extraction, eyedropper, grayscale comparison, contrast checking, color vision deficiency simulation, 60-30-10 previews, typography and branding previews and palette exports. Complete when selections round-trip through exports, supported tools work on shared data and unavailable browser APIs have explicit alternatives.
+### 6B. Secondary color tools
+
+The toolbar opens a lazy-loaded tools dialog with independent disclosures. It reads the loaded saved palette or the current live tray. Image imports stay in the browser. Extraction ranks sRGB buckets from a preview downsampled to at most 192 pixels on the long edge. Pointer and keyboard coordinate sampling read the original decoded bitmap. Images are limited to 20 MiB, 24 megapixels and 12,000 pixels per side. Alpha is composited over white, and fully transparent pixels are skipped. Save an extracted set or single sample locally. The Harmony key action chooses the nearest existing sector in OKLab for the active RYB or RGB wheel model.
+
+The contrast checker applies the [W3C WCAG text contrast formula and thresholds](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum.html) and [enhanced thresholds](https://www.w3.org/WAI/WCAG21/Understanding/contrast-enhanced.html). Pass and fail use unrounded ratios. Foreground suggestions move toward black or white and are checked again after HEX quantization. Preview simulations use severity 1.0 matrices from [Machado, Oliveira and Fernandes (2009)](https://pubmed.ncbi.nlm.nih.gov/19834201/) in linear sRGB, with relative-luminance grayscale. Simulations are approximate and leave the source palette intact.
+
+The distribution tool constrains the three roles to 100%, with an area preview, role swapping and 60–30–10 reset. Five design proofs use live background, text and accent assignments. The interactive reference covers eight color theory topics, including traditional RYB, light mixing and the limits of screen previews for CMYK.
+
+**Verified.** 33 unit tests and 16 Edge browser tests passed. The production build succeeded and emitted the tools as a separate load-on-demand chunk. Two browser journeys covered image errors, drop and upload, original pixel sampling, clipboard, local palette save, Harmony key transfer, contrast thresholds, simulations, composition controls and keyboard focus return. A focused Edge review checked the rendered contrast pair and dialog at 1280, 820, 390 and 320px across both themes. Physical mobile devices, screen readers, 200% browser zoom and a full automated accessibility audit remain unverified. Vite still reports the existing 3D bundle size advisory.
+
+### 6C. Exports, backup and offline use
+
+**Export and backup** in the workspace view controls opens the format-specific dialog. It exports the live generated set or a saved palette as ASE, GPL, SVG, PNG, Chroma JSON, CSS custom properties, and HEX, RGB or HSL text. The palette preview and raster export share the same swatch geometry and canonical color bytes. Editable wheel SVG uses the existing carrier and mask paths, rotation and text. Flat PNG rasterizes that artwork. Rendered 3D PNG captures the current assembly and tilt at the requested resolution, subject to the graphics device’s limits.
+
+Chroma JSON validates every palette and swatch before import. A palette file adds a saved set. A library backup restores names, swatch order, locks and the loaded palette after explicit confirmation. Library replacement can be undone in the current session.
+
+Production builds generate a versioned service worker from all emitted assets, including the deferred 3D wheel and tool bundles. Offline use begins after the initial cache is complete. A new version waits for existing Chroma windows to close before activation. The manifest uses original Chroma icons and supports browser installation where offered. Preferences and palettes remain in local browser storage.
+
+The Edge checks downloaded each palette format, parsed SVG as editable XML, and sampled the expected sRGB bytes from the 4096px palette PNG. They checked both 2048px wheel PNG modes, binary ASE blocks and RGB floats, the [GIMP Palette format](https://developer.gimp.org/core/standards/gpl/), CSS names, JSON validation and palette persistence after an offline reload with deferred tools. A separate Edge run reported no Chromium installability errors and confirmed a simulated build update waited, activated, and removed the obsolete cache. Import into Adobe, GIMP or other native editors and installation on physical mobile devices were not verified.
+
+**Verified.** 37 unit tests and all 19 Edge browser tests passed. The production build passed with the existing 3D bundle size advisory.
 
 ## 7. Design refinement, performance and testing
 Refine typography, materials, alignment, motion and accessibility. Complete when Vitest and Playwright cover the core flows, production builds cleanly, idle rendering stops, resource use stays stable and desktop, iPhone and iPad checks cover drag, flip, copying, keyboard, reduced motion, zoom and WebGL loss. Record actual measurements and outstanding device gaps.

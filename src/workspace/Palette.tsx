@@ -12,6 +12,7 @@ import { LayoutPreferences } from './layout'
 import { additives } from '../color/mixing'
 import { hex } from '../color/color'
 import { ryb } from '../color/ryb'
+import type { FileSwatch } from '../color/paletteFiles'
 
 // Move only the rail. A wheel tap must never scroll the page.
 function revealPick(list: HTMLUListElement) {
@@ -24,7 +25,7 @@ function revealPick(list: HTMLUListElement) {
   return Array.from(list.children).indexOf(cell)
 }
 
-function paletteEntries(tool: Instrument) {
+export function paletteEntries(tool: Instrument) {
   const { pose, rearPlate, frontColors } = tool
   if (pose.face === 'rear') {
     const key = tool.rearKey()
@@ -52,7 +53,7 @@ export function Palette({ tool, selected, select, format, setFormat, save }: {
   select: (sample: Sample) => void
   format: CopyFormat
   setFormat: (format: CopyFormat) => void
-  save: (name: string, colors: string[]) => void
+  save: (name: string, colors: FileSwatch[]) => void
 }) {
   const { layout, setOpen } = useContext(LayoutPreferences)
   useSyncExternalStore(tool.subscribe, () => tool.pose.face === 'rear' ? String(tool.rearKey()) :
@@ -117,7 +118,7 @@ export function Palette({ tool, selected, select, format, setFormat, save }: {
           aria-label={(open ? 'Collapse ' : 'Expand ') + trayName}
           onClick={() => setOpen(face, !open)}><ChevronDown />{title}</button></h2>
           {open && <button className="icon-button" aria-label="Save current palette" data-tooltip="Save current palette"
-            disabled={tool.flipping} onClick={() => save(title, entries.map(({ sample }) => sample.hex))}><Save /></button>}
+            disabled={tool.flipping} onClick={() => save(title, entries.map(({ sample }) => ({ name: sample.name, hex: sample.hex })))}><Save /></button>}
         </header>
         <div className="live-palette-actions">
           <select hidden={!open} aria-label="Copy format" title="Preferred copy format" value={format} onChange={(event) => setFormat(event.target.value as CopyFormat)}>

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { editColor } from '../color/readouts'
 import { readLocal, writeLocal } from './layout'
+import type { FilePalette, LibraryBackup } from '../color/paletteFiles'
 
-export type PaletteColor = { id: string; hex: string; locked: boolean }
+export type PaletteColor = { id: string; hex: string; locked: boolean; name?: string }
 export type SavedPalette = { id: string; name: string; colors: PaletteColor[] }
 const key = 'chroma-palettes-v1'
 const id = () => crypto.getRandomValues(new Uint32Array(4)).join('-')
@@ -24,13 +25,24 @@ function load(): SavedPalette[] {
     for (const item of entry.colors) {
       if (!item || typeof item.hex !== 'string') continue
       const parsed = paletteColor(item.hex)
-      if (parsed) colors.push({ ...parsed, locked: item.locked === true })
+      if (parsed) colors.push({ ...parsed, locked: item.locked === true,
+        ...(typeof item.name === 'string' && item.name.trim() ? { name: item.name.trim().slice(0, 256) } : {}) })
     }
-    return [{ id: entry.id, name: entry.name.trim().slice(0, 80), colors }]
+    return [{ id: entry.id, name: entry.name.trim().slice(0, 256), colors }]
   })
 }
 
 type History = { past: SavedPalette[][]; present: SavedPalette[]; future: SavedPalette[][] }
+
+export function paletteForFile(palette: SavedPalette): FilePalette {
+  return { name: palette.name, colors: palette.colors.map(({ name, hex, locked }, index) =>
+    ({ name: name ?? 'Color ' + (index + 1), hex, locked })) }
+}
+
+function fromFile(palette: FilePalette): SavedPalette {
+  return { id: id(), name: palette.name, colors: palette.colors.map(({ name, hex, locked }) =>
+    ({ id: id(), name, hex, locked: locked === true })) }
+}
 
 export function usePaletteLibrary() {
   const [history, setHistory] = useState<History>(() => ({ past: [], present: load(), future: [] }))
@@ -74,6 +86,17 @@ export function usePaletteLibrary() {
     working: history.present.find((palette) => palette.id === working),
     setWorking, setEditing, create, update, undo, redo,
     canUndo: history.past.length > 0, canRedo: history.future.length > 0,
+    importPalette: (file: FilePalette) => {
+      const palette = fromFile(file)
+      commit((palettes) => [...palettes, palette])
+      setEditing(palette.id)
+    },
+    restoreLibrary: ({ palettes, working }: LibraryBackup) => {
+      const restored = palettes.map(fromFile)
+      commit(() => restored)
+      setWorking(working === null ? undefined : restored[working]?.id)
+      setEditing(undefined)
+    },
     remove: (id: string) => commit((palettes) => palettes.filter((palette) => palette.id !== id)),
   }
 }

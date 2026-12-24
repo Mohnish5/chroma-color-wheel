@@ -185,3 +185,18 @@ export function plate(face: Face, layer: 'base' | 'mask', front?: string[][], re
     ${layer === 'base' ? carrier(face, face === 'front' ? front : undefined, rear) : mask(face, rear)}</svg>`
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
 }
+
+export function wheelSvg({
+  face, rim, rotation, front, rear, size, background, model,
+}: {
+  face: Face; rim: number; rotation: number; front: string[][]; rear: RearPlate;
+  size: number; background?: string; model: string
+}) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="-105 -105 210 210" text-anchor="middle" font-family="Arial, sans-serif" fill="${black}">
+  <title>Chroma ${face === 'front' ? 'Mixing' : 'Harmony'} wheel · ${model}</title>
+  ${background ? `<rect x="-105" y="-105" width="210" height="210" fill="${background}"/>` : ''}
+  ${group(rim, carrier(face, face === 'front' ? front : undefined, rear))}
+  ${group(rotation, mask(face, rear))}
+  <circle r="4.7" fill="#aaa69b"/><circle r="3.1" fill="#74716b"/>
+  </svg>`
+}

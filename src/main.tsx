@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Workspace } from './workspace/Workspace'
+import { registerOffline } from './offline'
 import './styles/tokens.css'
 import './styles/workspace.css'
 
@@ -9,3 +10,4 @@ createRoot(document.getElementById('root')!).render(
     <Workspace />
   </StrictMode>,
 )
+registerOffline()
