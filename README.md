@@ -50,6 +50,7 @@ The wheel and its companion tools support graphic and brand designers, artists, 
 - Export palettes as **ASE, GPL, SVG, PNG, Chroma JSON, CSS custom properties, or HEX, RGB and HSL text**. Export the wheel as editable SVG, flat PNG or a rendered 3D PNG. Import Chroma JSON and back up or restore your local palette library.
 - Collapse either dock or the palette tray into edge handles, use fullscreen focus mode, and choose a dark or light theme. Palette data and workspace preferences persist in the browser.
 - Image processing runs locally. Chroma requires no account. With a supported browser, the production build becomes available offline after the service worker finishes caching. Browser storage belongs to the site origin, so export a backup before switching sites or clearing site data.
+- Page navigation uses the network first. If the connection fails, Chroma can reopen from its cached app shell.
 
 <details>
 <summary>More screenshots</summary>
