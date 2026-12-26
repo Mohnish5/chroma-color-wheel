@@ -4,14 +4,14 @@
 <h1 align="center">Chroma</h1>
 <p align="center"><strong>A physical color wheel for the digital creative workspace.</strong></p>
 <p align="center">
-  <a href="#features">Features</a> · <a href="#usage">Usage</a> · <a href="#installation">Installation</a> · <a href="#contributing">Contributing</a>
+  <a href="https://chroma-color-wheel.kira98727.workers.dev/"><strong>Open Chroma</strong></a> · <a href="#features">Features</a> · <a href="#usage">Usage</a> · <a href="#contributing">Contributing</a>
 </p>
 
 ![Chroma’s Mixing workspace with five windows, a grayscale arc, a green mix in the inspector and five results in the palette tray](docs/images/mixing-wheel.jpg)
 
 ## About
 
-Chroma is a browser-based color exploration and design application inspired by traditional double-sided artist’s color wheels. Turn a layered disc to reveal mixtures through windows, then flip the wheel to align a key hue with its harmonies. Inspect the color you see, copy its numeric value, or build a palette around it.
+Chroma is an open-source color exploration and design application for the browser, inspired by traditional double-sided artist’s color wheels. Turn a layered disc to reveal mixtures through windows, then flip the wheel to align a key hue with its harmonies. Inspect the color you see, copy its numeric value, or build a palette around it.
 
 The wheel and its companion tools support graphic and brand designers, artists, illustrators and developers. Chroma is independently developed and has no affiliation with the manufacturer of the reference wheel.
 
@@ -91,35 +91,6 @@ The wheel and its companion tools support graphic and brand designers, artists, 
 | Design system | Use a monochromatic harmony to compare tints, tones and shades of one hue. |
 | Learn color theory | Pair the interactive reference with the wheel and watch which windows open as you change relationships. |
 
-## Installation
-
-Install **Node.js 24**, npm and Git.
-
-```sh
-git clone https://github.com/Mohnish5/chroma-color-wheel.git
-cd chroma-color-wheel
-npm ci
-npm run dev
-```
-
-Open the URL printed by Vite. Run the following commands to test and preview the production build.
-
-```sh
-npm test
-npm run build
-npx playwright install chromium
-npm run test:e2e
-npm run preview
-```
-
-The Playwright suite starts its own production preview. To use installed Edge for the suite, set the environment variable `CHROMA_BROWSER=msedge`. The development server leaves the service worker disabled.
-
-### Static deployment
-
-Publish the contents of `dist/` over HTTPS. Configure navigation fallback to `index.html` for `/tools` and `/tools/*`. Serve `sw.js`, the manifest and other assets directly. Revalidate the app shell, manifest and worker, and cache fingerprinted assets as immutable.
-
-For a subdirectory such as `/chroma/`, build with `npm run build -- --base=/chroma/` and scope the fallback to that directory. Verify a direct Tools URL and check **Export and backup** for the offline status after deployment.
-
 ## Technology and architecture
 
 | Area | Implementation |
@@ -145,9 +116,27 @@ Read the [product brief](PRODUCT.md), [design specification](DESIGN.md), [wheel 
 
 Bug reports and focused proposals are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for issue, branch and pull request guidance.
 
+<details>
+<summary>Local development and deployment</summary>
+
+Use Node.js 24, npm and Git. Clone the repository or your fork and run these commands in the project directory.
+
+```sh
+git clone https://github.com/Mohnish5/chroma-color-wheel.git
+cd chroma-color-wheel
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. See the [contributor guide](CONTRIBUTING.md#testing-and-production-preview) for testing and production preview.
+
+For a static deployment, publish `dist/` over HTTPS after running `npm run build`. Serve the assets, manifest and service worker directly. Use `index.html` as the navigation fallback for `/tools` and `/tools/*`. For a subdirectory, build with its matching base, such as `npm run build -- --base=/chroma/`.
+
+</details>
+
 ## License
 
-The repository currently has no project license. MIT is the proposed license, pending the creator’s approval. Dependency licenses remain separate. The lockfile lists MIT, ISC and BSD-3-Clause for the runtime dependency tree, with additional terms for development tooling, including MPL-2.0 for Lightning CSS. Chroma uses system fonts and ships no font files. The project’s still-life image and screenshots are documented in the credits.
+Chroma is released under the [MIT License](LICENSE). Copyright © 2026 Mohnish. Third-party dependencies retain their own licenses.
 
 ## Credits
 

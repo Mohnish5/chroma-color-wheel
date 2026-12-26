@@ -8,9 +8,9 @@ For a feature proposal, describe the design task it supports and where it fits i
 
 ## Prepare a pull request
 
-The project license is pending. Check the [license status](README.md#license) before forking or submitting code.
+Chroma is licensed under the [MIT License](LICENSE). Submit contributions under the same license and retain relevant third-party notices.
 
-1. Fork the repository in GitHub and clone your fork. Follow the [installation guide](README.md#installation).
+1. Fork the repository in GitHub and clone your fork. Use Node.js 24 and npm. Run `npm ci` and `npm run dev` in the project directory to start the local app.
 2. Create a focused branch such as `git switch -c fix/harmony-selection`.
 3. Make the change and run `npm test` and `npm run build`. Run `npm run test:e2e` when changing browser behavior, rendering, interactions or export and offline flows.
 4. Push your branch to your fork and open a pull request against the project’s default branch. Link the issue, summarize the change and list the checks you ran. For visual changes, include representative screenshots.
@@ -21,3 +21,15 @@ The project license is pending. Check the [license status](README.md#license) be
 - Keep mechanical input separate from rendering and workspace UI. Give pointer interactions keyboard equivalents and preserve visible focus and reduced-motion behavior.
 - Reuse the design tokens and existing controls. Verify affected desktop and narrow layouts, both themes where relevant, and the non-WebGL path when changing the wheel.
 - Follow [AGENTS.md](AGENTS.md), [DESIGN.md](DESIGN.md) and [WHEEL_SPEC.md](WHEEL_SPEC.md). Preserve the installed skills and lockfile.
+
+## Testing and production preview
+
+```sh
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+npm run preview
+```
+
+The Playwright suite starts its own preview server. Set `CHROMA_BROWSER=msedge` to use an installed Edge browser. Use the production preview to test offline behavior. The development server leaves the service worker disabled.
