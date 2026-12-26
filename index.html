@@ -4,6 +4,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <script>try { if (localStorage.getItem("chroma-theme") === "light") document.documentElement.dataset.theme = "light" } catch {}</script>
+    <script>
+      (() => {
+        let reloading = false
+        const recoveryParam = '_chroma_retry'
+        function recover() {
+          if (reloading) return true
+          const url = new URL(location.href)
+          if (navigator.onLine === false || url.searchParams.has(recoveryParam)) return false
+          url.searchParams.set(recoveryParam, '1')
+          reloading = true
+          location.replace(url)
+          return true
+        }
+        window.addEventListener('vite:preloadError', (event) => {
+          if (recover()) event.preventDefault()
+        })
+        window.addEventListener('error', (event) => {
+          const target = event.target
+          if (!(target instanceof HTMLScriptElement) || target.type !== 'module' || !target.src) return
+          if (recover()) return
+          const recovery = document.getElementById('startup-recovery')
+          recovery.hidden = false
+          recovery.querySelector('button').onclick = () => location.reload()
+        }, true)
+      })()
+    </script>
     <title>Chroma — Color wheel</title>
     <meta name="description" content="Turn a physical color wheel, build palettes and explore color relationships in your browser." />
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%chroma.svg" />
@@ -13,6 +39,11 @@
   </head>
   <body>
     <div id="root"></div>
+    <main id="startup-recovery" hidden>
+      <h1>Chroma could not load</h1>
+      <p>Reconnect if you are offline, then reload. Your saved palettes and preferences stay on this device.</p>
+      <button type="button">Reload Chroma</button>
+    </main>
     <noscript>Chroma needs JavaScript to run the color wheel and tools.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

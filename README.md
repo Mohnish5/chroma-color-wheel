@@ -133,6 +133,8 @@ Open the URL printed by Vite. See the [contributor guide](CONTRIBUTING.md#testin
 
 For a static deployment, publish `dist/` over HTTPS after running `npm run build`. Serve the assets, manifest and service worker directly. Use `index.html` as the navigation fallback for `/tools` and `/tools/*`. For a subdirectory, build with its matching base, such as `npm run build -- --base=/chroma/`.
 
+The production Cloudflare Worker uses [`wrangler.jsonc`](wrangler.jsonc) and [`public/_headers`](public/_headers). Deploy from the repository root after building so these settings accompany the static assets. The Worker handles known Tools routes and returns 404 for missing assets. The offline shell and its precache list are generated together from the Vite build.
+
 </details>
 
 ## License

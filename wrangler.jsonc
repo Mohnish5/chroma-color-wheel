@@ -1,0 +1,10 @@
+{
+  "name": "chroma-color-wheel",
+  "compatibility_date": "2025-04-01",
+  "main": "scripts/cloudflare.mjs",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "none"
+  }
+}

@@ -1,13 +1,9 @@
 const scope = self.registration.scope
 const prefix = 'chroma:' + scope + ':'
-const cacheGeneration = prefix + 'v2:'
+const cacheGeneration = prefix + 'v3:'
 const key = cacheGeneration + version
-// Cloudflare can redirect /index.html to the directory URL.
 const shell = new URL('index.html', scope).href
-const assets = new Map(files.map((file) => {
-  const url = new URL(file, scope).href
-  return [url, url === shell ? scope : url]
-}))
+const assets = new Set(files.map((file) => new URL(file, scope).href))
 const toolPaths = ['', 'image', 'contrast', 'vision', 'distribution', 'preview', 'theory']
   .flatMap((tool) => {
     const path = tool ? 'tools/' + tool : 'tools'
@@ -18,22 +14,32 @@ function usable(response) {
   return response?.ok && !response.redirected
 }
 
+function validAsset(url, response) {
+  if (!usable(response)) return false
+  const type = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+  if (url.endsWith('.js')) return /^(?:text|application)\/(?:java|ecma)script$/.test(type)
+  if (url.endsWith('.css')) return type === 'text/css'
+  return type !== 'text/html'
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(key)
-    const entries = await Promise.all([...assets].map(async ([target, source]) => {
-      const response = await fetch(source, { cache: 'reload', redirect: 'error' })
-      const html = /^text\/html\b/i.test(response.headers.get('content-type') ?? '')
-      if (!usable(response) || html !== (target === shell)) {
-        throw Error('Invalid offline asset: ' + target)
+    const entries = await Promise.all([...assets].map(async (url) => {
+      const response = await fetch(url, { cache: 'reload', redirect: 'error' })
+      if (!validAsset(url, response)) {
+        throw Error('Invalid offline asset: ' + url)
       }
-      return [target, response]
+      return [url, response]
     }))
-    await Promise.all(entries.map(([target, response]) => cache.put(target, response)))
+    await Promise.all(entries.map(([url, response]) => cache.put(url, response)))
+    // Use the HTML produced alongside these exact chunks, even if the origin
+    // switches releases while a client is installing this worker.
+    await cache.put(shell, new Response(shellHtml, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
     // Replace the legacy worker even if it has stranded a tab on an error page.
     // Later updates keep the normal waiting lifecycle.
     if (self.registration.active && (await caches.keys()).some((name) =>
-      name.startsWith(prefix) && !name.startsWith(cacheGeneration))) {
+      name.startsWith(prefix) && !name.startsWith(prefix + 'v2:') && !name.startsWith(cacheGeneration))) {
       await self.skipWaiting()
     }
   })())
@@ -59,7 +65,7 @@ self.addEventListener('fetch', (event) => {
     }
     return
   }
-  if (!assets.has(url.href) || url.href === shell) return
+  if (!assets.has(url.href)) return
   event.respondWith(readCache(url.href).then((cached) => cached ?? fetch(request)))
 })
 
@@ -67,7 +73,7 @@ async function readCache(url) {
   try {
     const cache = await caches.open(key)
     const response = await cache.match(url)
-    if (usable(response)) return response
+    if (url === shell ? usable(response) : validAsset(url, response)) return response
   } catch {
     // Storage errors should behave like cache misses.
   }
