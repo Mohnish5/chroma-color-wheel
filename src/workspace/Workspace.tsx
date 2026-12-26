@@ -75,6 +75,10 @@ function Stepper({ tool, layer }: { tool: Instrument; layer: Layer }) {
 export function Workspace() {
   const [tool] = useState(() => {
     const instrument = new Instrument()
+    // iPadOS can report itself as a desktop Mac. Start Apple touch devices
+    // in the vector view, with 3D available from the View controls.
+    instrument.flat = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
     instrument.snap = storedPreference('chroma-snap') !== 'false'
     instrument.selected.front = exposed(instrument.pose, instrument.frontColors, instrument.rearPlate)
       .find((sample) => sample.mixing?.row === 2)

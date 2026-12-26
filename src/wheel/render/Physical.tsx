@@ -12,7 +12,7 @@ import {
   ShapeUtils,
   SRGBColorSpace,
   Texture,
-  TextureLoader,
+  CanvasTexture,
   Vector2,
   WebGLRenderer,
 } from 'three'
@@ -133,31 +133,39 @@ function Board({
   useEffect(() => () => geo.dispose(), [geo])
   const [texture, setTexture] = useState<Texture>()
   const invalidate = useThree((s) => s.invalidate)
+  const textureSize = useThree((s) => s.gl.capabilities.maxTextureSize)
   const artwork = useMemo(
-    () => plate(face, mask ? 'mask' : 'base', undefined, rear),
-    [face, mask, rear],
+    () => plate(face, mask ? 'mask' : 'base', undefined, rear, Math.min(2048, textureSize)),
+    [face, mask, rear, textureSize],
   )
   useEffect(() => {
-    let live = true
-    const map = new TextureLoader().load(
-      artwork,
-      (loaded) => {
-        if (!live) return
-        loaded.colorSpace = SRGBColorSpace
-        loaded.anisotropy = 4
-        setTexture(loaded)
+    // Upload bitmap pixels instead of asking the WebGL driver to rasterize SVG.
+    const image = new Image()
+    let map: CanvasTexture | undefined
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas')
+        const size = Math.min(2048, textureSize)
+        canvas.width = canvas.height = size
+        const context = canvas.getContext('2d')
+        if (!context) throw Error('Could not rasterize the wheel artwork')
+        context.drawImage(image, 0, 0, size, size)
+        map = new CanvasTexture(canvas)
+        map.colorSpace = SRGBColorSpace
+        map.anisotropy = 4
+        setTexture(map)
         invalidate()
-      },
-      undefined,
-      () => {
-        if (live) tool.setFlat(true, true)
-      },
-    )
-    return () => {
-      live = false
-      map.dispose()
+      } catch {
+        tool.setFlat(true, true)
+      }
     }
-  }, [artwork, invalidate, tool])
+    image.onerror = () => tool.setFlat(true, true)
+    image.src = artwork
+    return () => {
+      image.onload = image.onerror = null
+      map?.dispose()
+    }
+  }, [artwork, invalidate, tool, textureSize])
   useLayoutEffect(() => {
     const update = () => {
       mesh.current!.rotation.z = -rad * (mask ? tool.pose[face] : tool.pose.base * sign(face))
@@ -294,7 +302,7 @@ export default function Physical({ tool, rear, capture }: AssemblyProps) {
       orthographic
       camera={cameraOptions}
       frameloop="demand"
-      dpr={[1, matchMedia('(pointer:coarse)').matches ? 1.5 : 2]}
+      dpr={[1, 3]}
       gl={createRenderer}
       events={noRaycasting}
       flat
